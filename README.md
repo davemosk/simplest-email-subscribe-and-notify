@@ -46,7 +46,7 @@ Subscribers > "Import subscribers" takes a CSV of up to 2 MB (comma, semicolon o
 - full name: `name`, `fullname`, `subscribername` (split at the first space, only when there are no separate first/last columns)
 - status: `status`, `subscriberstatus`, `state`
 
-A full-name column next to a last-name column (and no first-name column) is used as the first name, unsplit. If the file has a status column, only rows marked active, subscribed or confirmed are imported; unsubscribed, bounced and unconfirmed rows are skipped.
+A full-name column next to a last-name column (and no first-name column) is used as the first name, unsplit. If the file has a status column, only rows marked active, subscribed or confirmed are imported; unsubscribed, bounced and unconfirmed rows are skipped. If an address appears more than once and any of its rows is marked not active, the address is skipped.
 
 Imported people are active immediately and receive no email: consent is assumed, so import only people who agreed. Existing subscribers keep their status and only have missing names filled in. Invalid and duplicate rows are skipped, and a summary notice is shown. If the import page says 'The link you followed has expired', the file was larger than your server's upload limit.
 

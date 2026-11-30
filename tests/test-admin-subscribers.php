@@ -488,6 +488,37 @@ class Sesan_Test_Admin_Subscribers extends WP_UnitTestCase {
 	}
 
 	/**
+	 * An opt-out anywhere in the file wins over an active row for the same address, in either order.
+	 */
+	public function test_import_conflicting_duplicate_rows_opt_out_wins() {
+		Sesan_Subscribers::create( 'known@example.com', 'active' );
+		$csv    = "email,first_name,status\n"
+			. "first@example.com,A,unsubscribed\n"
+			. "FIRST@example.com,A,active\n"
+			. "second@example.com,B,active\n"
+			. "second@example.com,B,bounced\n"
+			. "known@example.com,K,active\n"
+			. "known@example.com,K,unsubscribed\n"
+			. "ok@example.com,C,active\n"
+			. "ok@example.com,C,active\n";
+		$parsed = Sesan_Csv::parse( $csv );
+		$this->assertSame(
+			array(
+				'added'    => 1,
+				'updated'  => 0,
+				'existing' => 0,
+				'invalid'  => 0,
+				'skipped'  => 3,
+			),
+			Sesan_Admin_Subscribers::import_rows( $parsed['rows'] )
+		);
+		$this->assertNull( Sesan_Subscribers::find_by_email( 'first@example.com' ) );
+		$this->assertNull( Sesan_Subscribers::find_by_email( 'second@example.com' ) );
+		$this->assertSame( '', Sesan_Subscribers::find_by_email( 'known@example.com' )->first_name, 'Existing subscriber untouched.' );
+		$this->assertSame( 'active', Sesan_Subscribers::find_by_email( 'ok@example.com' )->status );
+	}
+
+	/**
 	 * Re-importing our own export skips pending rows.
 	 */
 	public function test_import_own_export_skips_pending() {
@@ -691,6 +722,8 @@ class Sesan_Test_Admin_Subscribers extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'value="sesan_import"', $html );
 		$this->assertStringContainsString( 'name="csv"', $html );
 		$this->assertStringContainsString( 'accept=".csv,text/csv"', $html );
+		$this->assertStringContainsString( 'If the file has a status column, only rows marked active, subscribed or confirmed are imported; unsubscribed, bounced and unconfirmed people are skipped.', $html );
+		$this->assertStringContainsString( 'Save the file as UTF-8 if you can.', $html );
 		$this->assertStringContainsString( 'action=sesan_export', $html );
 		$this->assertStringContainsString( '_wpnonce=' . wp_create_nonce( 'sesan_export' ), $html );
 		$this->assertStringContainsString( 'Imported: 3 added, 2 updated, 1 already subscribed, 4 invalid, 5 skipped (not active in the file).', $html );

@@ -223,26 +223,33 @@ class Sesan_Admin_Subscribers {
 			'invalid'  => 0,
 			'skipped'  => 0,
 		);
-		$seen   = array();
+		// An opt-out anywhere in the file wins: if any row for an address is
+		// marked not active, the address is skipped whatever the row order.
+		$opted_out = array();
+		foreach ( $rows as $row ) {
+			$email = Sesan_Subscribers::normalize_email( (string) ( $row['email'] ?? '' ) );
+			if ( '' !== $email && ! self::row_is_active( $row ) ) {
+				$opted_out[ $email ] = true;
+			}
+		}
+		$seen = array();
 		foreach ( $rows as $row ) {
 			$email = Sesan_Subscribers::normalize_email( (string) ( $row['email'] ?? '' ) );
 			if ( '' === $email || ! is_email( $email ) ) {
 				++$result['invalid'];
 				continue;
 			}
-			// "c" is The Newsletter Plugin's code for confirmed.
-			$status = (string) ( $row['status'] ?? '' );
-			if ( '' !== $status && ! in_array( $status, array( 'active', 'subscribed', 'confirmed', 'c' ), true ) ) {
-				++$result['skipped'];
-				continue;
-			}
 			if ( isset( $seen[ $email ] ) ) {
 				continue;
 			}
 			$seen[ $email ] = true;
-			$first          = Sesan_Subscribers::normalize_name( (string) ( $row['first_name'] ?? '' ) );
-			$last           = Sesan_Subscribers::normalize_name( (string) ( $row['last_name'] ?? '' ) );
-			$existing       = Sesan_Subscribers::find_by_email( $email );
+			if ( isset( $opted_out[ $email ] ) ) {
+				++$result['skipped'];
+				continue;
+			}
+			$first    = Sesan_Subscribers::normalize_name( (string) ( $row['first_name'] ?? '' ) );
+			$last     = Sesan_Subscribers::normalize_name( (string) ( $row['last_name'] ?? '' ) );
+			$existing = Sesan_Subscribers::find_by_email( $email );
 			if ( ! $existing ) {
 				if ( Sesan_Subscribers::create( $email, 'active', $first, $last ) ) {
 					++$result['added'];
@@ -261,6 +268,18 @@ class Sesan_Admin_Subscribers {
 			}
 		}
 		return $result;
+	}
+
+	/**
+	 * Whether a parsed row's status (if any) marks the person as active.
+	 *
+	 * @param array $row Parsed row.
+	 * @return bool
+	 */
+	private static function row_is_active( array $row ): bool {
+		$status = (string) ( $row['status'] ?? '' );
+		// "c" is The Newsletter Plugin's code for confirmed.
+		return '' === $status || in_array( $status, array( 'active', 'subscribed', 'confirmed', 'c' ), true );
 	}
 
 	/**
@@ -421,6 +440,8 @@ class Sesan_Admin_Subscribers {
 
 		echo '<h2>' . esc_html__( 'Import subscribers', 'simplest-email-subscribe-and-notify' ) . '</h2>';
 		echo '<p>' . esc_html__( 'Upload a .csv file (up to 2 MB) with a header row. Recognised columns: email, first name, last name, or a single name column. Imported subscribers are active immediately and receive no confirmation email.', 'simplest-email-subscribe-and-notify' ) . '</p>';
+		echo '<p>' . esc_html__( 'If the file has a status column, only rows marked active, subscribed or confirmed are imported; unsubscribed, bounced and unconfirmed people are skipped.', 'simplest-email-subscribe-and-notify' ) . ' '
+			. esc_html__( 'Existing subscribers keep their status; only missing names are filled in. Save the file as UTF-8 if you can.', 'simplest-email-subscribe-and-notify' ) . '</p>';
 		echo '<form method="post" enctype="multipart/form-data" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 		echo '<input type="hidden" name="action" value="sesan_import" />';
 		wp_nonce_field( 'sesan_import' );
