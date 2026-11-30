@@ -82,8 +82,8 @@ class Sesan_Test_Settings extends WP_UnitTestCase {
 
 	public function test_ask_last_name_default_and_sanitize() {
 		delete_option( Sesan_Settings::OPTION );
-		$this->assertFalse( Sesan_Settings::defaults()['ask_last_name'] );
-		$this->assertFalse( Sesan_Settings::sanitize( array( 'greeting' => 'Hi' ) )['ask_last_name'] );
+		$this->assertTrue( Sesan_Settings::defaults()['ask_last_name'] );
+		$this->assertTrue( Sesan_Settings::sanitize( array( 'greeting' => 'Hi' ) )['ask_last_name'] );
 		$this->assertTrue( Sesan_Settings::sanitize( array( 'ask_last_name' => '1' ) )['ask_last_name'] );
 		update_option( Sesan_Settings::OPTION, array_merge( Sesan_Settings::defaults(), array( 'ask_last_name' => true ) ) );
 		$this->assertTrue( Sesan_Settings::sanitize( array( 'greeting' => 'Hi' ) )['ask_last_name'], 'Missing key keeps the stored value.' );

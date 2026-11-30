@@ -127,6 +127,7 @@ class Sesan_Admin_Settings {
 		add_settings_field( 'from_name', __( 'From name', 'simplest-email-subscribe-and-notify' ), array( __CLASS__, 'field_from_name' ), self::SLUG, 'sesan_from', array( 'label_for' => 'sesan_from_name' ) );
 		add_settings_field( 'from_email', __( 'From email', 'simplest-email-subscribe-and-notify' ), array( __CLASS__, 'field_from_email' ), self::SLUG, 'sesan_from', array( 'label_for' => 'sesan_from_email' ) );
 		add_settings_field( 'reply_to', __( 'Reply-To', 'simplest-email-subscribe-and-notify' ), array( __CLASS__, 'field_reply_to' ), self::SLUG, 'sesan_from', array( 'label_for' => 'sesan_reply_to' ) );
+		add_settings_field( 'alert_enabled', __( 'Subscriber alerts', 'simplest-email-subscribe-and-notify' ), array( __CLASS__, 'field_alerts' ), self::SLUG, 'sesan_from' );
 
 		add_settings_section( 'sesan_spam', __( 'Spam protection', 'simplest-email-subscribe-and-notify' ), '__return_null', self::SLUG );
 		add_settings_field( 'ip_source', __( 'Where does your server get visitor IPs?', 'simplest-email-subscribe-and-notify' ), array( __CLASS__, 'field_ip_source' ), self::SLUG, 'sesan_spam' );
@@ -257,6 +258,36 @@ class Sesan_Admin_Settings {
 	public static function field_reply_to(): void {
 		self::email_input( 'reply_to' );
 		echo '<p class="description">' . esc_html__( 'Where replies to notification and confirmation emails go, for example a real inbox when the From address is a no-reply address.', 'simplest-email-subscribe-and-notify' ) . '</p>';
+	}
+
+	/**
+	 * Subscriber-alert checkbox and address (empty = fallback, shown as the placeholder).
+	 *
+	 * @return void
+	 */
+	public static function field_alerts(): void {
+		printf(
+			'<p><input type="hidden" name="%1$s[alert_enabled]" value="0" /><label><input type="checkbox" name="%1$s[alert_enabled]" value="1"%2$s /> %3$s</label></p>',
+			esc_attr( Sesan_Settings::OPTION ),
+			checked( ! empty( Sesan_Settings::get( 'alert_enabled' ) ), true, false ),
+			esc_html__( 'Email me when someone subscribes or unsubscribes', 'simplest-email-subscribe-and-notify' )
+		);
+		$saved    = (string) Sesan_Settings::get( 'alert_email' );
+		$fallback = Sesan_Alerts::fallback();
+		printf(
+			'<p><label for="sesan_alert_email" class="screen-reader-text">%1$s</label><input type="email" class="regular-text" id="sesan_alert_email" name="%2$s[alert_email]" value="%3$s" placeholder="%4$s" /></p>',
+			esc_html__( 'Send subscriber alerts to', 'simplest-email-subscribe-and-notify' ),
+			esc_attr( Sesan_Settings::OPTION ),
+			esc_attr( $saved ),
+			esc_attr( $fallback )
+		);
+		echo '<p class="description">' . esc_html(
+			sprintf(
+				/* translators: %s: email address used when the field is empty. */
+				__( 'Leave empty to use %s (your Reply-To, else From email, else the site\'s administration email). Alerts are sent when someone confirms a subscription or unsubscribes, not for your own imports, additions or deletions.', 'simplest-email-subscribe-and-notify' ),
+				'' !== $fallback ? $fallback : __( 'no address', 'simplest-email-subscribe-and-notify' )
+			)
+		) . '</p>';
 	}
 
 	/**

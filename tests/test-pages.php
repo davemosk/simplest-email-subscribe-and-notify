@@ -441,6 +441,7 @@ class Sesan_Test_Pages extends WP_UnitTestCase {
 	}
 
 	public function test_manage_last_name_hidden_when_not_collected_and_empty() {
+		update_option( Sesan_Settings::OPTION, array( 'ask_last_name' => false ) );
 		$sub  = Sesan_Subscribers::create( $this->email(), 'active', 'Ann' );
 		$view = $this->go( 'GET', Sesan_Links::url( 'manage', $sub ) );
 		$this->assertStringNotContainsString( 'name="last_name"', $view['body'] );

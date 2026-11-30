@@ -68,7 +68,7 @@ class Sesan_Test_Privacy extends WP_UnitTestCase {
 
 	public function test_policy_text_covers_required_points() {
 		$text = Sesan_Privacy::policy_text();
-		foreach ( array( 'email address', 'tracking', 'unsubscribe', '7 days', 'keyed hash', 'IP address for up to one hour', 'email address for up to 24 hours', 'change-of-address requests per subscriber for 24 hours', 'held until the confirmation email is sent', 'Turnstile', 'Cloudflare', 'mail service' ) as $needle ) {
+		foreach ( array( 'email address', 'tracking', 'unsubscribe', '7 days', 'keyed hash', 'IP address for up to one hour', 'email address for up to 24 hours', 'change-of-address requests per subscriber for 24 hours', 'held until the confirmation email is sent', 'the site owner may be emailed your name and email address', 'Turnstile', 'Cloudflare', 'mail service' ) as $needle ) {
 			$this->assertStringContainsString( $needle, $text );
 		}
 		$this->assertStringNotContainsString( 'signup and change-of-address requests store', $text );

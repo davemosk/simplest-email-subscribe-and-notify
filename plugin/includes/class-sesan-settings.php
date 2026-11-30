@@ -32,7 +32,7 @@ class Sesan_Settings {
 			/* translators: Default greeting line. Keep {first_name} exactly as it is. */
 			'greeting'             => __( 'Hi {first_name},', 'simplest-email-subscribe-and-notify' ),
 			'ask_first_name'       => true,
-			'ask_last_name'        => false,
+			'ask_last_name'        => true,
 			/* translators: Default email subject. Keep {site_name} and {post_title} exactly as they are. */
 			'subject'              => __( 'New post on {site_name}: {post_title}', 'simplest-email-subscribe-and-notify' ),
 			/* translators: Default email intro. Keep {site_name} exactly as it is. */
@@ -44,6 +44,8 @@ class Sesan_Settings {
 			'from_name'            => '',
 			'from_email'           => '',
 			'reply_to'             => '',
+			'alert_enabled'        => true,
+			'alert_email'          => '',
 		);
 	}
 
@@ -64,7 +66,7 @@ class Sesan_Settings {
 
 	/**
 	 * Sanitise submitted settings. Missing keys take their defaults, except
-	 * ask_first_name and ask_last_name, which keep their stored values.
+	 * ask_first_name, ask_last_name and alert_enabled, which keep their stored values.
 	 *
 	 * @param array $input Raw input.
 	 * @return array
@@ -92,6 +94,7 @@ class Sesan_Settings {
 		// The settings form posts a hidden "0"; a missing key keeps the stored value.
 		$out['ask_first_name'] = array_key_exists( 'ask_first_name', $input ) ? ! empty( $input['ask_first_name'] ) : (bool) $current['ask_first_name'];
 		$out['ask_last_name']  = array_key_exists( 'ask_last_name', $input ) ? ! empty( $input['ask_last_name'] ) : (bool) $current['ask_last_name'];
+		$out['alert_enabled']  = array_key_exists( 'alert_enabled', $input ) ? ! empty( $input['alert_enabled'] ) : (bool) $current['alert_enabled'];
 		foreach ( array( 'turnstile_site_key', 'turnstile_secret_key' ) as $key ) {
 			$out[ $key ] = trim( $out[ $key ] );
 		}
@@ -104,7 +107,7 @@ class Sesan_Settings {
 			$name             = trim( preg_replace( '/\s+/', ' ', sanitize_text_field( $name ) ) );
 			$out['from_name'] = mb_substr( $name, 0, 100 );
 		}
-		foreach ( array( 'from_email', 'reply_to' ) as $key ) {
+		foreach ( array( 'from_email', 'reply_to', 'alert_email' ) as $key ) {
 			if ( isset( $input[ $key ] ) && is_scalar( $input[ $key ] ) ) {
 				$email       = sanitize_email( trim( (string) $input[ $key ] ) );
 				$out[ $key ] = is_email( $email ) ? $email : '';

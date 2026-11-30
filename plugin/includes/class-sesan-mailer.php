@@ -515,6 +515,33 @@ class Sesan_Mailer {
 	}
 
 	/**
+	 * Send a plain admin email (no subscriber footer or unsubscribe headers),
+	 * using the same From/Reply-To and transport as the plugin's other mail.
+	 *
+	 * @param string   $to      Recipient.
+	 * @param string   $subject Subject (plain text; newlines removed).
+	 * @param string[] $lines   Paragraphs (plain text; escaped for HTML here).
+	 * @return bool
+	 */
+	public static function send_admin( string $to, string $subject, array $lines ): bool {
+		$lines = array_map( 'strval', $lines );
+		$html  = '<!doctype html><html><body style="font-family:sans-serif;font-size:15px;line-height:1.5;color:#222;">';
+		foreach ( $lines as $line ) {
+			$html .= '<p>' . esc_html( $line ) . '</p>';
+		}
+		$html .= '</body></html>';
+		return true === self::deliver(
+			$to,
+			array(
+				'subject' => trim( str_replace( array( "\r", "\n" ), ' ', $subject ) ),
+				'html'    => $html,
+				'text'    => implode( "\n\n", $lines ),
+				'headers' => array( 'Content-Type: text/html; charset=UTF-8' ),
+			)
+		);
+	}
+
+	/**
 	 * Send a sample notification.
 	 *
 	 * @param string $to Recipient.

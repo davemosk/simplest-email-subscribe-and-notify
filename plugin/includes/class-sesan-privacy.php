@@ -58,6 +58,7 @@ class Sesan_Privacy {
 			__( 'Your data is deleted when you unsubscribe. Signups that are never confirmed are deleted after 7 days.', 'simplest-email-subscribe-and-notify' ),
 			__( 'To limit abuse, signup requests store a keyed hash of your IP address for up to one hour, and of your email address for up to 24 hours. The addresses themselves are not stored in these records. We also count change-of-address requests per subscriber for 24 hours.', 'simplest-email-subscribe-and-notify' ),
 			__( 'If you ask to change your address, the new address is held until the confirmation email is sent, normally within a minute.', 'simplest-email-subscribe-and-notify' ),
+			__( 'When you subscribe or unsubscribe, the site owner may be emailed your name and email address. Until that email is sent, normally within a minute, a copy waits in the site\'s task queue.', 'simplest-email-subscribe-and-notify' ),
 			__( 'If Cloudflare Turnstile is enabled, the signup form loads a script from Cloudflare and sends your response to Cloudflare for verification.', 'simplest-email-subscribe-and-notify' ),
 			__( 'Email is sent through the mail service configured for this site.', 'simplest-email-subscribe-and-notify' ),
 		);

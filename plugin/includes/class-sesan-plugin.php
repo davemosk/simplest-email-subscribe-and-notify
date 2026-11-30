@@ -36,6 +36,7 @@ class Sesan_Plugin {
 		Sesan_Admin_Settings::register();
 		Sesan_Admin_Subscribers::register();
 		Sesan_Privacy::register();
+		Sesan_Alerts::register();
 		// Later tasks register their hooks here.
 	}
 }

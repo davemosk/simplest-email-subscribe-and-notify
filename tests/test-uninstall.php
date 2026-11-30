@@ -73,6 +73,17 @@ class Sesan_Test_Uninstall extends WP_UnitTestCase {
 		$this->assert_clean( $post );
 	}
 
+	public function test_uninstall_removes_waiting_one_off_emails() {
+		$this->seed();
+		wp_schedule_single_event( time(), 'sesan_send_alert', array( 'subscribed', 'a@example.com', '', '' ) );
+		wp_schedule_single_event( time(), 'sesan_send_confirmation', array( 7 ) );
+		wp_schedule_single_event( time(), 'sesan_send_change_confirmation', array( 7, 'n@example.com' ) );
+		Sesan_Install::uninstall_site();
+		$this->assertFalse( wp_next_scheduled( 'sesan_send_alert', array( 'subscribed', 'a@example.com', '', '' ) ) );
+		$this->assertFalse( wp_next_scheduled( 'sesan_send_confirmation', array( 7 ) ) );
+		$this->assertFalse( wp_next_scheduled( 'sesan_send_change_confirmation', array( 7, 'n@example.com' ) ) );
+	}
+
 	public function test_uninstall_all_sites() {
 		if ( ! is_multisite() ) {
 			$this->markTestSkipped( 'Multisite only.' );

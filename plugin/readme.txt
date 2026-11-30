@@ -4,7 +4,7 @@ Tags: subscribe, email, notification, newsletter, new post
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 0.5.0
+Stable tag: 0.6.0
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -65,6 +65,10 @@ For reliable timing, disable WP-Cron's page-load trigger (`define( 'DISABLE_WP_C
 
 == Frequently Asked Questions ==
 
+= Can I get an email when someone subscribes or unsubscribes? =
+
+Yes, and it's on by default. Under Settings > Subscribe and Notify > Sender, "Subscriber alerts" sends you an email when someone confirms a subscription or unsubscribes, with their name, address and your new subscriber count. Alerts go to the address you enter there, or if it's empty your Reply-To, else your From email, else the site's administration email. Your own imports, additions and deletions don't send alerts. Untick the box to stop them.
+
 = Can I change who the emails come from? =
 
 Yes. Under Settings > Subscribe and Notify > Sender, set a From name, From email and Reply-To. They apply only to this plugin's emails, and empty fields keep your defaults. Use a From email on a domain your SMTP service is allowed to send for (the settings page warns if it isn't on your site's domain), or emails may go to spam. If WP Mail SMTP has "Force From Email" or "Force From Name" ticked, it overrides these fields; the settings page tells you. Other SMTP plugins, and mailers that send as a connected account (such as Gmail or Outlook sign-in), may also replace the From address.
@@ -108,13 +112,19 @@ Use "Export CSV" on the same screen to get your list back out (email, first_name
 
 = Can I personalise the greeting? =
 
-Yes. Under Settings > Subscribe and Notify, edit "Greeting". The default is `Hi {first_name},`. Try `Kia ora {first_name}`. If a subscriber has no first name, `{first_name}` and any spaces or commas before it are removed, so "Kia ora {first_name}" becomes "Kia ora". Leave the field empty for no greeting line. `{first_name}` also works in the intro and footer. To stop asking for a first name, untick "Ask for first name on the signup form". Subscribers can change their first name on the manage page. To also collect a last name (it isn't used in emails), tick "Ask for last name on the signup form". Confirmation emails for new signups use the greeting without a name. `{first_name}` placed first in a sentence (`{first_name}, welcome`) leaves `, welcome` when there is no name, so use it only in the greeting.
+Yes. Under Settings > Subscribe and Notify, edit "Greeting". The default is `Hi {first_name},`. Try `Kia ora {first_name}`. If a subscriber has no first name, `{first_name}` and any spaces or commas before it are removed, so "Kia ora {first_name}" becomes "Kia ora". Leave the field empty for no greeting line. `{first_name}` also works in the intro and footer. To stop asking for a first name, untick "Ask for first name on the signup form". Subscribers can change their first name on the manage page. A last name is also asked for (it isn't used in emails); untick "Ask for last name on the signup form" to stop. Confirmation emails for new signups use the greeting without a name. `{first_name}` placed first in a sentence (`{first_name}, welcome`) leaves `, welcome` when there is no name, so use it only in the greeting.
 
 = Is any data sent to third parties? =
 
 Only if you enable Cloudflare Turnstile. See "External service" above.
 
 == Changelog ==
+
+= 0.6.0 =
+* New: subscriber alerts. You get an email when someone confirms a subscription or unsubscribes (on by default; Settings > Subscribe and Notify > Sender > Subscriber alerts). Alerts go to the address you set there, else your Reply-To, else From email, else the site's administration email. Your own imports, additions and deletions don't send alerts.
+* Change: "Ask for last name on the signup form" is now on by default.
+* Uninstall now also removes confirmation and alert emails still waiting to be sent.
+* Upgrade note: every site starts sending subscriber alerts after updating, to the address shown under Settings > Subscribe and Notify > Sender. Sites that haven't saved the settings page since 0.4.0 also start showing the last-name field. Untick either there if you don't want them.
 
 = 0.5.0 =
 * New: optional From name, From email and Reply-To for this plugin's emails (Settings > Subscribe and Notify > Sender). Empty fields leave your site's or SMTP plugin's defaults alone. The settings page warns when the From email isn't on your site's domain, and when WP Mail SMTP is forcing its own From.
@@ -141,3 +151,8 @@ Only if you enable Cloudflare Turnstile. See "External service" above.
 
 = 0.1.0 =
 * First release.
+
+== Upgrade Notice ==
+
+= 0.6.0 =
+Subscriber alerts are on after updating: the site owner is emailed when someone subscribes or unsubscribes. Turn them off, or change the address, under Settings > Subscribe and Notify > Sender.

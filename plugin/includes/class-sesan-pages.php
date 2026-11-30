@@ -213,6 +213,12 @@ class Sesan_Pages {
 		// A replayed link shows the same page without rewriting confirmed_at.
 		if ( 'pending' === $sub->status ) {
 			Sesan_Subscribers::activate( (int) $sub->id );
+			/**
+			 * A subscriber confirmed (pending to active) through their own link.
+			 *
+			 * @param object $sub Subscriber row as it was before activation.
+			 */
+			do_action( 'sesan_subscriber_confirmed', $sub );
 		}
 		/* translators: %s: site name (already escaped). */
 		$msg = sprintf( esc_html__( "You're subscribed to %s.", 'simplest-email-subscribe-and-notify' ), self::site() );
@@ -237,6 +243,13 @@ class Sesan_Pages {
 	 * @return array
 	 */
 	private static function do_unsubscribe( object $sub ): array {
+		/**
+		 * A subscriber unsubscribed through their own link (page or one-click).
+		 * Fires before the row is deleted. Admin deletions don't fire it.
+		 *
+		 * @param object $sub Subscriber row.
+		 */
+		do_action( 'sesan_subscriber_unsubscribed', $sub );
 		Sesan_Subscribers::delete( (int) $sub->id );
 		return self::page( __( 'Unsubscribed', 'simplest-email-subscribe-and-notify' ), '<p>' . esc_html__( "You've been unsubscribed.", 'simplest-email-subscribe-and-notify' ) . '</p>' );
 	}

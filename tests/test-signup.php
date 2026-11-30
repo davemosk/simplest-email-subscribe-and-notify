@@ -440,10 +440,12 @@ class Sesan_Test_Signup extends WP_UnitTestCase {
 	}
 
 	/**
-	 * The last-name field is off by default, and a posted last name is ignored then.
+	 * The last-name field is on by default; when turned off, a posted last name is ignored.
 	 */
-	public function test_last_name_field_off_by_default_and_ignored() {
-		$this->assertFalse( Sesan_Settings::defaults()['ask_last_name'] );
+	public function test_last_name_field_on_by_default_and_ignored_when_off() {
+		$this->assertTrue( Sesan_Settings::defaults()['ask_last_name'] );
+		$this->assertStringContainsString( 'name="last_name"', Sesan_Signup::render_form() );
+		update_option( Sesan_Settings::OPTION, array( 'ask_last_name' => false ) );
 		$this->assertStringNotContainsString( 'name="last_name"', Sesan_Signup::render_form() );
 		$email = $this->email();
 		Sesan_Signup::process( array( 'email' => $email, 'last_name' => 'Lee' ), $this->ip() );
