@@ -66,15 +66,20 @@ class Sesan_Admin_Subscribers {
 	 * Add one subscriber.
 	 *
 	 * @param string $email        Address.
-	 * @param bool   $skip_confirm Already consented: create active, send nothing.
-	 * @return string added|invited|exists|invalid
+	 * @param bool   $skip_confirm Already consented: create (or activate a pending row) as active, send nothing.
+	 * @return string added|invited|invite_failed|exists|invalid
 	 */
 	public static function add( string $email, bool $skip_confirm ): string {
 		$email = Sesan_Subscribers::normalize_email( $email );
 		if ( '' === $email || ! is_email( $email ) ) {
 			return 'invalid';
 		}
-		if ( Sesan_Subscribers::find_by_email( $email ) ) {
+		$existing = Sesan_Subscribers::find_by_email( $email );
+		if ( $existing ) {
+			if ( $skip_confirm && 'pending' === $existing->status ) {
+				Sesan_Subscribers::activate( (int) $existing->id );
+				return 'added';
+			}
 			return 'exists';
 		}
 		$sub = Sesan_Subscribers::create( $email, $skip_confirm ? 'active' : 'pending' );
@@ -84,8 +89,7 @@ class Sesan_Admin_Subscribers {
 		if ( $skip_confirm ) {
 			return 'added';
 		}
-		Sesan_Mailer::send_confirmation( $sub );
-		return 'invited';
+		return Sesan_Mailer::schedule_confirmation( $sub ) ? 'invited' : 'invite_failed';
 	}
 
 	/**
@@ -157,8 +161,8 @@ class Sesan_Admin_Subscribers {
 	 */
 	public static function handle_delete(): void {
 		self::require_cap();
-		check_admin_referer( 'sesan_delete_subscriber' );
 		$id = isset( $_REQUEST['id'] ) ? absint( $_REQUEST['id'] ) : 0;
+		check_admin_referer( 'sesan_delete_subscriber_' . $id );
 		self::back( 'deleted', self::delete_ids( array( $id ) ) );
 	}
 
@@ -192,11 +196,12 @@ class Sesan_Admin_Subscribers {
 		$key   = isset( $_GET['sesan_notice'] ) ? sanitize_key( wp_unslash( $_GET['sesan_notice'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Whitelisted display flag only.
 		$count = isset( $_GET['count'] ) ? absint( $_GET['count'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$map   = array(
-			'added'   => array( 'success', __( 'Subscriber added.', 'simplest-email-subscribe-and-notify' ) ),
-			'invited' => array( 'success', __( 'Confirmation email sent. The subscriber is pending until they confirm.', 'simplest-email-subscribe-and-notify' ) ),
-			'exists'  => array( 'warning', __( 'That address is already subscribed or pending. Nothing was changed.', 'simplest-email-subscribe-and-notify' ) ),
-			'invalid' => array( 'error', __( 'That is not a valid email address.', 'simplest-email-subscribe-and-notify' ) ),
-			'deleted' => array(
+			'added'         => array( 'success', __( 'Subscriber added.', 'simplest-email-subscribe-and-notify' ) ),
+			'invited'       => array( 'success', __( 'Confirmation email sent. The subscriber is pending until they confirm.', 'simplest-email-subscribe-and-notify' ) ),
+			'invite_failed' => array( 'warning', __( 'Subscriber added, but the confirmation email could not be scheduled.', 'simplest-email-subscribe-and-notify' ) ),
+			'exists'        => array( 'warning', __( 'That address is already subscribed or pending. Nothing was changed.', 'simplest-email-subscribe-and-notify' ) ),
+			'invalid'       => array( 'error', __( 'That is not a valid email address.', 'simplest-email-subscribe-and-notify' ) ),
+			'deleted'       => array(
 				'success',
 				sprintf(
 					/* translators: %d: number of subscribers. */

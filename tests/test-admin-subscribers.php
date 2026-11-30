@@ -25,6 +25,22 @@ class Sesan_Test_Admin_Subscribers extends WP_UnitTestCase {
 		);
 		add_filter( 'sesan_exit_after_redirect', '__return_false' );
 		add_filter( 'wp_redirect', '__return_false' );
+		wp_unschedule_hook( 'sesan_send_confirmation' );
+	}
+
+	/**
+	 * Args of every scheduled confirmation event.
+	 *
+	 * @return array[]
+	 */
+	private function events(): array {
+		$found = array();
+		foreach ( (array) _get_cron_array() as $hooks ) {
+			foreach ( $hooks['sesan_send_confirmation'] ?? array() as $event ) {
+				$found[] = $event['args'];
+			}
+		}
+		return $found;
 	}
 
 	/**
@@ -54,22 +70,74 @@ class Sesan_Test_Admin_Subscribers extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Without skip: pending and a confirmation mail.
+	 * Without skip: pending, and the confirmation goes through the scheduled event.
 	 */
-	public function test_add_without_skip_pending_and_mailed() {
+	public function test_add_without_skip_pending_and_scheduled() {
 		$this->assertSame( 'invited', Sesan_Admin_Subscribers::add( 'b@example.com', false ) );
-		$this->assertSame( 'pending', Sesan_Subscribers::find_by_email( 'b@example.com' )->status );
+		$sub = Sesan_Subscribers::find_by_email( 'b@example.com' );
+		$this->assertSame( 'pending', $sub->status );
+		$this->assertCount( 0, $GLOBALS['phpmailer']->mock_sent );
+		$this->assertSame( array( array( $sub->id ) ), $this->events() );
+		do_action( 'sesan_send_confirmation', $sub->id );
 		$this->assertCount( 1, $GLOBALS['phpmailer']->mock_sent );
+		$this->assertSame( array( 'b@example.com' ), array_column( $GLOBALS['phpmailer']->getToAddresses(), 0 ) );
 	}
 
 	/**
-	 * Existing address is reported, untouched, unmailed.
+	 * A failure to schedule is reported.
+	 */
+	public function test_add_reports_invite_failed_when_scheduling_fails() {
+		add_filter( 'pre_schedule_event', '__return_false' );
+		$this->assertSame( 'invite_failed', Sesan_Admin_Subscribers::add( 'f@example.com', false ) );
+		remove_filter( 'pre_schedule_event', '__return_false' );
+		$this->assertSame( 'pending', Sesan_Subscribers::find_by_email( 'f@example.com' )->status );
+
+		$error = static function () {
+			return new WP_Error( 'x', 'no' );
+		};
+		add_filter( 'pre_schedule_event', $error );
+		$this->assertSame( 'invite_failed', Sesan_Admin_Subscribers::add( 'g@example.com', false ) );
+		remove_filter( 'pre_schedule_event', $error );
+	}
+
+	/**
+	 * The invite_failed notice text.
+	 */
+	public function test_invite_failed_notice() {
+		$this->be_admin();
+		set_current_screen( 'toplevel_page_sesan-subscribers' );
+		$_GET['sesan_notice'] = 'invite_failed';
+		ob_start();
+		Sesan_Admin_Subscribers::render_page();
+		$html = (string) ob_get_clean();
+		$this->assertStringContainsString( 'Subscriber added, but the confirmation email could not be scheduled.', $html );
+	}
+
+	/**
+	 * Existing pending address without "Already consented" is reported, untouched, unmailed.
 	 */
 	public function test_add_existing_reports_exists() {
 		Sesan_Subscribers::create( 'c@example.com', 'pending' );
-		$this->assertSame( 'exists', Sesan_Admin_Subscribers::add( 'C@Example.com', true ) );
+		$this->assertSame( 'exists', Sesan_Admin_Subscribers::add( 'C@Example.com', false ) );
 		$this->assertSame( 'pending', Sesan_Subscribers::find_by_email( 'c@example.com' )->status );
 		$this->assertCount( 0, $GLOBALS['phpmailer']->mock_sent );
+		$this->assertSame( array(), $this->events() );
+
+		Sesan_Subscribers::create( 'e@example.com', 'active' );
+		$this->assertSame( 'exists', Sesan_Admin_Subscribers::add( 'e@example.com', true ) );
+	}
+
+	/**
+	 * Existing pending address with "Already consented" is activated.
+	 */
+	public function test_add_consented_activates_pending() {
+		Sesan_Subscribers::create( 'p@example.com', 'pending' );
+		$this->assertSame( 'added', Sesan_Admin_Subscribers::add( 'P@example.com', true ) );
+		$sub = Sesan_Subscribers::find_by_email( 'p@example.com' );
+		$this->assertSame( 'active', $sub->status );
+		$this->assertNotEmpty( $sub->confirmed_at );
+		$this->assertCount( 0, $GLOBALS['phpmailer']->mock_sent );
+		$this->assertSame( array(), $this->events() );
 	}
 
 	/**
@@ -146,7 +214,14 @@ class Sesan_Test_Admin_Subscribers extends WP_UnitTestCase {
 		} catch ( WPDieException $e ) {
 			$this->assertNotNull( Sesan_Subscribers::find( (int) $sub->id ) );
 		}
-		$_REQUEST['_wpnonce'] = wp_create_nonce( 'sesan_delete_subscriber' );
+		$_REQUEST['_wpnonce'] = wp_create_nonce( 'sesan_delete_subscriber_' . ( $sub->id + 1 ) );
+		try {
+			Sesan_Admin_Subscribers::handle_delete();
+			$this->fail( 'Expected die for another row\'s nonce.' );
+		} catch ( WPDieException $e ) {
+			$this->assertNotNull( Sesan_Subscribers::find( (int) $sub->id ) );
+		}
+		$_REQUEST['_wpnonce'] = wp_create_nonce( 'sesan_delete_subscriber_' . $sub->id );
 		Sesan_Admin_Subscribers::handle_delete();
 		$this->assertNull( Sesan_Subscribers::find( (int) $sub->id ) );
 	}
@@ -197,7 +272,9 @@ class Sesan_Test_Admin_Subscribers extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'bob@example.com', $html );
 		$this->assertStringNotContainsString( 'alice@example.com', $html );
 		$this->assertStringContainsString( 'Active', $html );
-		$this->assertStringContainsString( 'sesan_delete_subscriber', $html );
+		$bob = Sesan_Subscribers::find_by_email( 'bob@example.com' );
+		$this->assertStringContainsString( 'action=sesan_delete_subscriber', $html );
+		$this->assertStringContainsString( '_wpnonce=' . wp_create_nonce( 'sesan_delete_subscriber_' . $bob->id ), $html );
 	}
 
 	/**

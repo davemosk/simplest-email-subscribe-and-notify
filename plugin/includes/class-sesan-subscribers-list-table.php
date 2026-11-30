@@ -173,7 +173,7 @@ class Sesan_Subscribers_List_Table extends WP_List_Table {
 				),
 				admin_url( 'admin-post.php' )
 			),
-			'sesan_delete_subscriber'
+			'sesan_delete_subscriber_' . (int) $item->id
 		);
 		return '<strong>' . esc_html( $item->email ) . '</strong>' . $this->row_actions(
 			array(
