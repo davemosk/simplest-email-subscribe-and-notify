@@ -1,0 +1,12 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "sesan/subscribe",
+	"title": "Email Subscribe",
+	"category": "widgets",
+	"description": "A simple email subscription form.",
+	"textdomain": "simplest-email-subscribe-and-notify",
+	"supports": { "html": false },
+	"editorScript": "sesan-subscribe-editor",
+	"render": "file:./render.php"
+}

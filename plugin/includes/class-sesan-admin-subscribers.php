@@ -1,0 +1,448 @@
+<?php
+/**
+ * Subscribers admin page.
+ *
+ * Licensed under the MIT License. See LICENSE for details.
+ *
+ * @package simplest-email-subscribe-and-notify
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Top-level Subscribers menu: list, add, delete.
+ */
+class Sesan_Admin_Subscribers {
+
+	const SLUG = 'sesan-subscribers';
+
+	/**
+	 * Register hooks.
+	 *
+	 * @return void
+	 */
+	public static function register(): void {
+		add_action( 'admin_menu', array( __CLASS__, 'add_menu' ) );
+		add_action( 'admin_post_sesan_add_subscriber', array( __CLASS__, 'handle_add' ) );
+		add_action( 'admin_post_sesan_delete_subscriber', array( __CLASS__, 'handle_delete' ) );
+		add_action( 'admin_post_sesan_import', array( __CLASS__, 'handle_import' ) );
+		add_action( 'admin_post_sesan_export', array( __CLASS__, 'handle_export' ) );
+	}
+
+	/**
+	 * Add the top-level menu.
+	 *
+	 * @return void
+	 */
+	public static function add_menu(): void {
+		$hook = add_menu_page(
+			__( 'Subscribers', 'simplest-email-subscribe-and-notify' ),
+			__( 'Subscribers', 'simplest-email-subscribe-and-notify' ),
+			'manage_options',
+			self::SLUG,
+			array( __CLASS__, 'render_page' ),
+			'dashicons-email',
+			30
+		);
+		if ( $hook ) {
+			add_action( 'load-' . $hook, array( __CLASS__, 'handle_bulk' ) );
+		}
+	}
+
+	/**
+	 * Build the list table (loads WP_List_Table on demand).
+	 *
+	 * @return Sesan_Subscribers_List_Table
+	 */
+	public static function list_table(): Sesan_Subscribers_List_Table {
+		if ( ! class_exists( 'WP_List_Table' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/class-wp-list-table.php';
+		}
+		require_once SESAN_DIR . 'includes/class-sesan-subscribers-list-table.php';
+		return new Sesan_Subscribers_List_Table();
+	}
+
+	/**
+	 * Add one subscriber.
+	 *
+	 * @param string $email        Address.
+	 * @param bool   $skip_confirm Already consented: create (or activate a pending row) as active, send nothing.
+	 * @param string $first_name   Optional first name.
+	 * @param string $last_name    Optional last name.
+	 * @return string added|invited|invite_failed|exists|names_updated|invalid
+	 */
+	public static function add( string $email, bool $skip_confirm, string $first_name = '', string $last_name = '' ): string {
+		$email = Sesan_Subscribers::normalize_email( $email );
+		if ( '' === $email || ! is_email( $email ) ) {
+			return 'invalid';
+		}
+		$existing = Sesan_Subscribers::find_by_email( $email );
+		if ( $existing ) {
+			// Fill only name fields that are given and currently empty.
+			$first = '' === $existing->first_name && '' !== Sesan_Subscribers::normalize_name( $first_name ) ? $first_name : null;
+			$last  = '' === $existing->last_name && '' !== Sesan_Subscribers::normalize_name( $last_name ) ? $last_name : null;
+			Sesan_Subscribers::set_names( (int) $existing->id, $first, $last );
+			if ( $skip_confirm && 'pending' === $existing->status ) {
+				Sesan_Subscribers::activate( (int) $existing->id );
+				return 'added';
+			}
+			return null !== $first || null !== $last ? 'names_updated' : 'exists';
+		}
+		$sub = Sesan_Subscribers::create( $email, $skip_confirm ? 'active' : 'pending', $first_name, $last_name );
+		if ( ! $sub ) {
+			return 'exists';
+		}
+		if ( $skip_confirm ) {
+			return 'added';
+		}
+		return Sesan_Mailer::schedule_confirmation( $sub ) ? 'invited' : 'invite_failed';
+	}
+
+	/**
+	 * Delete subscribers by ID.
+	 *
+	 * @param int[] $ids IDs.
+	 * @return int Number deleted.
+	 */
+	public static function delete_ids( array $ids ): int {
+		$count = 0;
+		foreach ( array_unique( array_map( 'intval', $ids ) ) as $id ) {
+			if ( $id > 0 && Sesan_Subscribers::find( $id ) ) {
+				Sesan_Subscribers::delete( $id );
+				++$count;
+			}
+		}
+		return $count;
+	}
+
+	/**
+	 * Die unless the current user may manage subscribers.
+	 *
+	 * @return void
+	 */
+	private static function require_cap(): void {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You are not allowed to do that.', 'simplest-email-subscribe-and-notify' ), '', array( 'response' => 403 ) );
+		}
+	}
+
+	/**
+	 * Redirect back to the list with a notice.
+	 *
+	 * @param string $notice Notice key.
+	 * @param int    $count  Optional count.
+	 * @param int[]  $extra  Optional extra integer query args.
+	 * @return void
+	 */
+	private static function back( string $notice, int $count = 0, array $extra = array() ): void {
+		$args = array(
+			'page'         => self::SLUG,
+			'sesan_notice' => $notice,
+		);
+		if ( $count > 0 ) {
+			$args['count'] = $count;
+		}
+		$args = array_merge( $args, $extra );
+		wp_safe_redirect( add_query_arg( $args, admin_url( 'admin.php' ) ) );
+		if ( apply_filters( 'sesan_exit_after_redirect', true ) ) {
+			exit;
+		}
+	}
+
+	/**
+	 * Handle the Add subscriber form.
+	 *
+	 * @return void
+	 */
+	public static function handle_add(): void {
+		self::require_cap();
+		check_admin_referer( 'sesan_add_subscriber' );
+		$email = isset( $_POST['email'] ) ? sanitize_text_field( wp_unslash( $_POST['email'] ) ) : '';
+		$first = isset( $_POST['first_name'] ) ? sanitize_text_field( wp_unslash( $_POST['first_name'] ) ) : '';
+		$last  = isset( $_POST['last_name'] ) ? sanitize_text_field( wp_unslash( $_POST['last_name'] ) ) : '';
+		$skip  = ! empty( $_POST['skip'] );
+		self::back( self::add( $email, $skip, $first, $last ) );
+	}
+
+	/**
+	 * Handle a single Delete row action link.
+	 *
+	 * @return void
+	 */
+	public static function handle_delete(): void {
+		self::require_cap();
+		$id = isset( $_REQUEST['id'] ) ? absint( $_REQUEST['id'] ) : 0;
+		check_admin_referer( 'sesan_delete_subscriber_' . $id );
+		self::back( 'deleted', self::delete_ids( array( $id ) ) );
+	}
+
+	/**
+	 * Handle the list table bulk Delete (runs on page load).
+	 *
+	 * @return void
+	 */
+	public static function handle_bulk(): void {
+		if ( empty( $_POST['subscriber'] ) || ! is_array( $_POST['subscriber'] ) ) {
+			return;
+		}
+		$action = isset( $_POST['action'] ) ? sanitize_key( wp_unslash( $_POST['action'] ) ) : '';
+		if ( 'delete' !== $action && isset( $_POST['action2'] ) ) {
+			$action = sanitize_key( wp_unslash( $_POST['action2'] ) );
+		}
+		if ( 'delete' !== $action ) {
+			return;
+		}
+		self::require_cap();
+		check_admin_referer( 'bulk-subscribers' );
+		self::back( 'deleted', self::delete_ids( array_map( 'absint', wp_unslash( $_POST['subscriber'] ) ) ) );
+	}
+
+	/**
+	 * Whether a path is a genuine HTTP upload (seam so tests can bypass it).
+	 *
+	 * @param string $path Temp path.
+	 * @return bool
+	 */
+	protected static function is_uploaded( string $path ): bool {
+		return (bool) apply_filters( 'sesan_import_is_uploaded_file', is_uploaded_file( $path ), $path );
+	}
+
+	/**
+	 * Import parsed rows. Never sends mail.
+	 *
+	 * @param array $rows Rows from Sesan_Csv::parse().
+	 * @return array{added:int,updated:int,existing:int,invalid:int,skipped:int}
+	 */
+	public static function import_rows( array $rows ): array {
+		$result = array(
+			'added'    => 0,
+			'updated'  => 0,
+			'existing' => 0,
+			'invalid'  => 0,
+			'skipped'  => 0,
+		);
+		$seen   = array();
+		foreach ( $rows as $row ) {
+			$email = Sesan_Subscribers::normalize_email( (string) ( $row['email'] ?? '' ) );
+			if ( '' === $email || ! is_email( $email ) ) {
+				++$result['invalid'];
+				continue;
+			}
+			// "c" is The Newsletter Plugin's code for confirmed.
+			$status = (string) ( $row['status'] ?? '' );
+			if ( '' !== $status && ! in_array( $status, array( 'active', 'subscribed', 'confirmed', 'c' ), true ) ) {
+				++$result['skipped'];
+				continue;
+			}
+			if ( isset( $seen[ $email ] ) ) {
+				continue;
+			}
+			$seen[ $email ] = true;
+			$first          = Sesan_Subscribers::normalize_name( (string) ( $row['first_name'] ?? '' ) );
+			$last           = Sesan_Subscribers::normalize_name( (string) ( $row['last_name'] ?? '' ) );
+			$existing       = Sesan_Subscribers::find_by_email( $email );
+			if ( ! $existing ) {
+				if ( Sesan_Subscribers::create( $email, 'active', $first, $last ) ) {
+					++$result['added'];
+				} else {
+					++$result['invalid'];
+				}
+				continue;
+			}
+			$fill_first = '' === $existing->first_name && '' !== $first ? $first : null;
+			$fill_last  = '' === $existing->last_name && '' !== $last ? $last : null;
+			if ( null !== $fill_first || null !== $fill_last ) {
+				Sesan_Subscribers::set_names( (int) $existing->id, $fill_first, $fill_last );
+				++$result['updated'];
+			} else {
+				++$result['existing'];
+			}
+		}
+		return $result;
+	}
+
+	/**
+	 * Handle the CSV import upload.
+	 *
+	 * @return void
+	 */
+	public static function handle_import(): void {
+		self::require_cap();
+		check_admin_referer( 'sesan_import' );
+		$file = isset( $_FILES['csv'] ) && is_array( $_FILES['csv'] ) ? $_FILES['csv'] : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- Validated below; contents are parsed, never trusted.
+		$tmp  = isset( $file['tmp_name'] ) && is_string( $file['tmp_name'] ) ? $file['tmp_name'] : '';
+		if ( ! isset( $file['error'] ) || UPLOAD_ERR_OK !== $file['error'] || '' === $tmp || ! self::is_uploaded( $tmp ) ) {
+			if ( isset( $file['error'] ) && in_array( $file['error'], array( UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE ), true ) ) {
+				self::back( 'import_too_large' );
+				return;
+			}
+			self::back( 'import_no_file' );
+			return;
+		}
+		$limit = 2 * MB_IN_BYTES;
+		$size  = filesize( $tmp );
+		if ( false === $size || $size > $limit ) {
+			self::back( 'import_too_large' );
+			return;
+		}
+		$contents = file_get_contents( $tmp ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		if ( false === $contents || strlen( $contents ) > $limit ) {
+			self::back( 'import_no_file' );
+			return;
+		}
+		if ( function_exists( 'set_time_limit' ) ) {
+			@set_time_limit( 300 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, Squiz.PHP.DiscouragedFunctions.Discouraged -- Large imports need more time; may be disabled by the host; the import still runs within the default limit.
+		}
+		wp_raise_memory_limit( 'admin' );
+		$parsed = Sesan_Csv::parse( $contents );
+		if ( '' !== $parsed['error'] ) {
+			self::back( 'import_no_email_column' );
+			return;
+		}
+		self::back( 'imported', 0, self::import_rows( $parsed['rows'] ) );
+	}
+
+	/**
+	 * Handle the CSV export download.
+	 *
+	 * @return void
+	 */
+	public static function handle_export(): void {
+		self::require_cap();
+		check_admin_referer( 'sesan_export' );
+		global $wpdb;
+		$table = Sesan_Install::subscribers_table();
+		$items = array();
+		$last  = 0;
+		$more  = true;
+		while ( $more ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Internal table name, not user input.
+			$batch = $wpdb->get_results( $wpdb->prepare( "SELECT email, first_name, last_name, status, created_at, confirmed_at, id FROM {$table} WHERE id > %d ORDER BY id ASC LIMIT 500", $last ) );
+			$batch = (array) $batch;
+			foreach ( $batch as $row ) {
+				$items[] = $row;
+				$last    = (int) $row->id;
+			}
+			$more = 500 === count( $batch );
+		}
+
+		$slug = sanitize_title( get_bloginfo( 'name' ) );
+		$name = 'subscribers-' . ( '' !== $slug ? $slug : 'site' ) . '-' . gmdate( 'Y-m-d' ) . '.csv';
+		if ( ! headers_sent() ) {
+			nocache_headers();
+			header( 'Content-Type: text/csv; charset=utf-8' );
+			header( 'Content-Disposition: attachment; filename="' . $name . '"' );
+		}
+		echo Sesan_Csv::build( $items ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- CSV download, cells defused in Sesan_Csv.
+		if ( apply_filters( 'sesan_exit_after_redirect', true ) ) {
+			exit;
+		}
+	}
+
+	/**
+	 * Notice HTML for the whitelisted query arg.
+	 *
+	 * @return string
+	 */
+	private static function notice_html(): string {
+		$key   = isset( $_GET['sesan_notice'] ) ? sanitize_key( wp_unslash( $_GET['sesan_notice'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Whitelisted display flag only.
+		$count = isset( $_GET['count'] ) ? absint( $_GET['count'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$map   = array(
+			'added'                  => array( 'success', __( 'Subscriber added.', 'simplest-email-subscribe-and-notify' ) ),
+			'invited'                => array( 'success', __( 'Subscriber added. A confirmation email will be sent shortly; they stay pending until they confirm.', 'simplest-email-subscribe-and-notify' ) ),
+			'invite_failed'          => array( 'warning', __( 'Subscriber added, but the confirmation email could not be scheduled.', 'simplest-email-subscribe-and-notify' ) ),
+			'exists'                 => array( 'warning', __( 'That address is already subscribed or pending. Nothing was changed.', 'simplest-email-subscribe-and-notify' ) ),
+			'names_updated'          => array( 'success', __( 'That address is already subscribed. Missing name details were added.', 'simplest-email-subscribe-and-notify' ) ),
+			'invalid'                => array( 'error', __( 'That is not a valid email address.', 'simplest-email-subscribe-and-notify' ) ),
+			'import_no_file'         => array( 'error', __( 'No file was uploaded, or the upload failed. Choose a .csv file and try again.', 'simplest-email-subscribe-and-notify' ) ),
+			'import_too_large'       => array( 'error', __( 'That file is larger than 2 MB. Split it and import the parts.', 'simplest-email-subscribe-and-notify' ) ),
+			'import_no_email_column' => array( 'error', __( 'No email column found. Add a header row with a column named "email".', 'simplest-email-subscribe-and-notify' ) ),
+			'deleted'                => array(
+				'success',
+				sprintf(
+					/* translators: %d: number of subscribers. */
+					_n( '%d subscriber deleted.', '%d subscribers deleted.', $count, 'simplest-email-subscribe-and-notify' ),
+					$count
+				),
+			),
+		);
+		if ( 'imported' === $key ) {
+			$n = array();
+			foreach ( array( 'added', 'updated', 'existing', 'invalid', 'skipped' ) as $k ) {
+				$n[ $k ] = isset( $_GET[ $k ] ) ? absint( $_GET[ $k ] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			}
+			$text = sprintf(
+				/* translators: 1: added, 2: updated, 3: already subscribed, 4: invalid, 5: skipped. */
+				__( 'Imported: %1$d added, %2$d updated, %3$d already subscribed, %4$d invalid, %5$d skipped (not active in the file).', 'simplest-email-subscribe-and-notify' ),
+				$n['added'],
+				$n['updated'],
+				$n['existing'],
+				$n['invalid'],
+				$n['skipped']
+			);
+			return '<div class="notice notice-success is-dismissible"><p>' . esc_html( $text ) . '</p><p>' . esc_html__( 'Imported subscribers are active immediately and receive no confirmation email.', 'simplest-email-subscribe-and-notify' ) . '</p></div>';
+		}
+		if ( ! isset( $map[ $key ] ) ) {
+			return '';
+		}
+		return '<div class="notice notice-' . esc_attr( $map[ $key ][0] ) . ' is-dismissible"><p>' . esc_html( $map[ $key ][1] ) . '</p></div>';
+	}
+
+	/**
+	 * Render the page.
+	 *
+	 * @return void
+	 */
+	public static function render_page(): void {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		$table = self::list_table();
+		$table->prepare_items();
+
+		echo '<div class="wrap"><h1 class="wp-heading-inline">' . esc_html__( 'Subscribers', 'simplest-email-subscribe-and-notify' ) . '</h1><hr class="wp-header-end" />';
+		echo self::notice_html(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in notice_html().
+
+		echo '<h2>' . esc_html__( 'Add subscriber', 'simplest-email-subscribe-and-notify' ) . '</h2>';
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+		echo '<input type="hidden" name="action" value="sesan_add_subscriber" />';
+		wp_nonce_field( 'sesan_add_subscriber' );
+		echo '<p><label for="sesan_add_email" class="screen-reader-text">' . esc_html__( 'Email address', 'simplest-email-subscribe-and-notify' ) . '</label>';
+		echo '<input type="email" id="sesan_add_email" name="email" class="regular-text" required placeholder="' . esc_attr__( 'name@example.com', 'simplest-email-subscribe-and-notify' ) . '" /> ';
+		echo '<label for="sesan_add_first_name" class="screen-reader-text">' . esc_html__( 'First name', 'simplest-email-subscribe-and-notify' ) . '</label>';
+		echo '<input type="text" id="sesan_add_first_name" name="first_name" maxlength="100" placeholder="' . esc_attr__( 'First name (optional)', 'simplest-email-subscribe-and-notify' ) . '" /> ';
+		echo '<label for="sesan_add_last_name" class="screen-reader-text">' . esc_html__( 'Last name', 'simplest-email-subscribe-and-notify' ) . '</label>';
+		echo '<input type="text" id="sesan_add_last_name" name="last_name" maxlength="100" placeholder="' . esc_attr__( 'Last name (optional)', 'simplest-email-subscribe-and-notify' ) . '" /> ';
+		echo '<label><input type="checkbox" name="skip" value="1" /> ' . esc_html__( 'Already consented — skip confirmation', 'simplest-email-subscribe-and-notify' ) . '</label></p>';
+		submit_button( __( 'Add subscriber', 'simplest-email-subscribe-and-notify' ), 'secondary', 'submit', false );
+		echo '</form>';
+
+		echo '<h2>' . esc_html__( 'Import subscribers', 'simplest-email-subscribe-and-notify' ) . '</h2>';
+		echo '<p>' . esc_html__( 'Upload a .csv file (up to 2 MB) with a header row. Recognised columns: email, first name, last name, or a single name column. Imported subscribers are active immediately and receive no confirmation email.', 'simplest-email-subscribe-and-notify' ) . '</p>';
+		echo '<form method="post" enctype="multipart/form-data" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+		echo '<input type="hidden" name="action" value="sesan_import" />';
+		wp_nonce_field( 'sesan_import' );
+		echo '<p><label for="sesan_import_csv" class="screen-reader-text">' . esc_html__( 'CSV file', 'simplest-email-subscribe-and-notify' ) . '</label>';
+		echo '<input type="file" id="sesan_import_csv" name="csv" accept=".csv,text/csv" required /> ';
+		submit_button( __( 'Import CSV', 'simplest-email-subscribe-and-notify' ), 'secondary', 'submit', false );
+		echo '</p></form>';
+		$export_url = wp_nonce_url( admin_url( 'admin-post.php?action=sesan_export' ), 'sesan_export' );
+		echo '<p><a class="button" href="' . esc_url( $export_url ) . '">' . esc_html__( 'Export CSV', 'simplest-email-subscribe-and-notify' ) . '</a></p>';
+
+		$table->views();
+		echo '<form method="get">';
+		echo '<input type="hidden" name="page" value="' . esc_attr( self::SLUG ) . '" />';
+		$status = $table->current_status();
+		if ( '' !== $status ) {
+			echo '<input type="hidden" name="status" value="' . esc_attr( $status ) . '" />';
+		}
+		$table->search_box( __( 'Search subscribers', 'simplest-email-subscribe-and-notify' ), 'sesan-subscriber' );
+		echo '</form>';
+
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin.php?page=' . self::SLUG ) ) . '">';
+		$table->display();
+		echo '</form></div>';
+	}
+}

@@ -1,0 +1,17 @@
+{
+	"name": "sesan/simplest-email-subscribe-and-notify-dev",
+	"description": "Dev-only tooling for Simplest Email Subscribe and Notify.",
+	"type": "project",
+	"license": "MIT",
+	"require-dev": {
+		"phpunit/phpunit": "^9.6",
+		"yoast/phpunit-polyfills": "^2.0",
+		"wp-coding-standards/wpcs": "^3.0",
+		"dealerdirect/phpcodesniffer-composer-installer": "^1.0"
+	},
+	"config": {
+		"allow-plugins": {
+			"dealerdirect/phpcodesniffer-composer-installer": true
+		}
+	}
+}

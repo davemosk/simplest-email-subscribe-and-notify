@@ -1,0 +1,119 @@
+# Simplest Email Subscribe and Notify
+
+A WordPress plugin that does one thing: visitors subscribe by email, and get a message with a link when you publish a new post. Multisite compatible. MIT licensed.
+
+Simplicity is the governing value. When in doubt, it is left out.
+
+## What it does
+
+- Subscribe form via `[sesan_subscribe]` or the `sesan/subscribe` block ("Email Subscribe" in the inserter). The form posts to `wp-admin/admin-post.php`, which must be reachable by logged-out visitors; some wp-admin hardening blocks it.
+- Double opt-in by email; signed links, no accounts.
+- One notification per post, queued and sent in batches by WP-Cron through `wp_mail()`.
+- Every notification has visible Unsubscribe and Manage links plus `List-Unsubscribe` and `List-Unsubscribe-Post` (RFC 8058) headers.
+- Unsubscribing deletes the subscriber row. Unconfirmed signups are purged after 7 days.
+- Always-on anti-abuse: honeypot, minimum form time, per-IP rate limit. Optional Cloudflare Turnstile.
+- Identical signup response for new, pending and active addresses (no enumeration).
+- Admin: Settings > Subscribe and Notify, and a top-level Subscribers menu. Per-post "Don't notify subscribers" toggle with send status and retry.
+- Optional first name on the signup form (setting "Ask for first name on the signup form", default on). Subscribers can change it on the manage page.
+- Configurable greeting (setting "Greeting", default `Hi {first_name},`) at the top of each email. Empty means no greeting line. Without a first name, `{first_name}` and the spaces and commas before it are removed, so `Kia ora {first_name}` becomes `Kia ora`. Confirmation emails for new signups use the greeting without a name. `{first_name}` placed first in a sentence (`{first_name}, welcome`) leaves `, welcome` when there is no name, so use it only in the greeting.
+- CSV import and export on the Subscribers screen (see below).
+- Privacy policy text, data exporter and eraser. Uninstall removes all data on every site.
+
+## What it does not do
+
+No open or click tracking, no categories or digests, no multiple lists, no network-wide settings, no SMTP of its own, no raw HTML templates, no newsletters unrelated to a post. It never notifies for posts first published before activation, imports, password-protected posts, pages or custom post types.
+
+## Email delivery
+
+Mail goes through `wp_mail()`. Use an SMTP plugin (WP Mail SMTP, FluentSMTP, Post SMTP, Easy WP SMTP); the settings page warns if none is detected. Without one, the plugin passes its own emails to the server's `sendmail_path` program (when usable) so the one-click `List-Unsubscribe` header is not garbled by PHP `mail()`. See "Filters" below to turn that off.
+
+Confirmation emails (signup, admin invite, change of address) are not sent during the request that triggers them, so response time does not reveal whether an address is already subscribed. They go out via WP-Cron, typically within a minute, or immediately when WP-Cron runs on page load.
+
+## Filters and placeholders
+
+- `sesan_use_sendmail` (bool, default `true`): return `false` to leave PHP `mail()` alone instead of switching the plugin's own emails to `sendmail_path`.
+- `sesan_sendmail_path` (string): the sendmail command to use. Defaults to `sendmail_path` when it is set, `popen()` is available, the binary is inside `open_basedir` (if set) and executable; otherwise `''`, which means no switch.
+
+Placeholders in the subject, intro, button label, footer and postal address: `{site_name}`, `{post_title}`, `{post_url}`, `{post_excerpt}`, `{manage_url}`, `{unsubscribe_url}`. Unknown placeholders are left as typed. `{first_name}` is also available in the greeting, intro and footer.
+
+## CSV import and export
+
+Subscribers > "Import subscribers" takes a CSV of up to 2 MB (comma, semicolon or tab separated). Save it as UTF-8; files saved by Excel in Windows-1252 are converted automatically; other encodings should be saved as UTF-8 first. The first row must be a header; matching ignores case, spaces, `_` and `-`:
+
+- email: `email`, `e-mail`, `emailaddress`, `mail`, `subscriberemail`
+- first name: `firstname`, `first`, `givenname`, `fname`
+- last name: `lastname`, `last`, `surname`, `familyname`, `lname`
+- full name: `name`, `fullname`, `subscribername` (split at the first space, only when there are no separate first/last columns)
+- status: `status`, `subscriberstatus`, `state`
+
+A full-name column next to a last-name column (and no first-name column) is used as the first name, unsplit. If the file has a status column, only rows marked active, subscribed or confirmed are imported; unsubscribed, bounced and unconfirmed rows are skipped.
+
+Imported people are active immediately and receive no email: consent is assumed, so import only people who agreed. Existing subscribers keep their status and only have missing names filled in. Invalid and duplicate rows are skipped, and a summary notice is shown. If the import page says 'The link you followed has expired', the file was larger than your server's upload limit.
+
+"Export CSV" downloads `email,first_name,last_name,status,subscribed,confirmed` as UTF-8 with a BOM. Cells that start with `=`, `+`, `-`, `@`, tab or CR are prefixed with `'` to defuse spreadsheet formulas.
+
+## Server cron
+
+WP-Cron triggered by page loads is unreliable for timed batches. Disable it and use the server's cron.
+
+In `wp-config.php`:
+
+```php
+define( 'DISABLE_WP_CRON', true );
+```
+
+Warning: with `DISABLE_WP_CRON` set and no server crontab, nothing is ever sent, not even confirmation emails.
+
+Single site crontab:
+
+```
+* * * * * wp --path=/path cron event run --due-now
+```
+
+Multisite (each site has its own queue, so loop the sites):
+
+```
+* * * * * for u in $(wp --path=/path site list --field=url); do wp --path=/path --url="$u" cron event run --due-now; done
+```
+
+## Visitor IP source
+
+The rate limit needs the visitor's real IP. Setting "Visitor IP source" has three options: Direct (`REMOTE_ADDR`, the default), Cloudflare (`CF-Connecting-IP`) and Other proxy (first address in `X-Forwarded-For`). The settings page shows the IP each option sees for you.
+
+- If your server already restores the real IP (Apache `mod_remoteip`, nginx `real_ip`), leave it on Direct.
+- When you use a header option, lock the origin server to accept traffic only from the proxy. Otherwise anyone can forge the header and evade the rate limit.
+
+## Cloudflare Turnstile (optional)
+
+Off by default. With a site key and secret key set, the form loads `https://challenges.cloudflare.com/turnstile/v0/api.js` and the server verifies tokens at `https://challenges.cloudflare.com/turnstile/v0/siteverify`. Verification sends Cloudflare the Turnstile response token and the visitor's IP address. Nothing is sent to Cloudflare if the keys are not set.
+
+- [Cloudflare website terms](https://www.cloudflare.com/website-terms/)
+- [Cloudflare privacy policy](https://www.cloudflare.com/privacypolicy/)
+
+## Known limitations
+
+- On multisite, deleting a site where the plugin was activated only on that site (not network-wide) leaves its two `sesan_` tables behind, because the plugin is not loaded when the network admin deletes the site. Drop them by hand if needed.
+
+## Development
+
+The shipped plugin is in `plugin/`. Everything else is dev tooling. Docker is required; PHP runs inside wp-env.
+
+```
+npm install
+npm run env:start          # start wp-env and install composer dev dependencies
+npm run test:php           # PHPUnit, single site
+npm run test:php:multisite # PHPUnit, multisite
+npm run lint:php           # PHPCS with WordPress Coding Standards
+npm run plugin-check       # WordPress Plugin Check
+npm run env:stop
+```
+
+To regenerate the translation template:
+
+```
+npx wp-env run cli wp i18n make-pot wp-content/plugins/simplest-email-subscribe-and-notify wp-content/plugins/simplest-email-subscribe-and-notify/languages/simplest-email-subscribe-and-notify.pot
+```
+
+## License
+
+MIT. See `LICENSE` (identical to `plugin/LICENSE`).

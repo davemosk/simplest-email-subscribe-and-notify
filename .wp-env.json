@@ -1,0 +1,24 @@
+{
+	"core": null,
+	"phpVersion": "8.2",
+	"plugins": [
+		"https://downloads.wordpress.org/plugin/plugin-check.zip"
+	],
+	"mappings": {
+		"wp-content/plugins/simplest-email-subscribe-and-notify": "./plugin",
+		"wp-content/sesan-dev": "."
+	},
+	"config": {
+		"WP_DEBUG": true
+	},
+	"lifecycleScripts": {
+		"afterStart": "wp-env run cli wp plugin activate simplest-email-subscribe-and-notify && wp-env run tests-cli wp plugin activate simplest-email-subscribe-and-notify"
+	},
+	"env": {
+		"development": {
+			"mappings": {
+				"wp-content/mu-plugins": "./dev/mu-plugins"
+			}
+		}
+	}
+}

@@ -1,0 +1,18 @@
+{
+	"name": "simplest-email-subscribe-and-notify-dev",
+	"private": true,
+	"description": "Dev tooling only. The shipped plugin lives in plugin/.",
+	"license": "MIT",
+	"scripts": {
+		"env:start": "wp-env start && npm run composer:install",
+		"env:stop": "wp-env stop",
+		"composer:install": "wp-env run --env-cwd=wp-content/sesan-dev tests-cli composer install --no-interaction --no-progress",
+		"test:php": "wp-env run --env-cwd=wp-content/sesan-dev tests-cli vendor/bin/phpunit -c phpunit.xml.dist",
+		"test:php:multisite": "wp-env run --env-cwd=wp-content/sesan-dev tests-cli env WP_MULTISITE=1 vendor/bin/phpunit -c phpunit.xml.dist",
+		"lint:php": "wp-env run --env-cwd=wp-content/sesan-dev tests-cli vendor/bin/phpcs --standard=phpcs.xml.dist",
+		"plugin-check": "wp-env run tests-cli sh -c \"wp plugin activate plugin-check && wp plugin check simplest-email-subscribe-and-notify\""
+	},
+	"devDependencies": {
+		"@wordpress/env": "^10.0.0"
+	}
+}
