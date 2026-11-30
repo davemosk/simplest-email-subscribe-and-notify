@@ -30,7 +30,7 @@ class Sesan_Test_Links extends WP_UnitTestCase {
 	 * @return string
 	 */
 	private function sign( array $args, object $sub ): string {
-		return hash_hmac( 'sha256', "{$args['sesan_action']}|{$args['sid']}|{$args['p']}|{$args['exp']}", wp_salt( 'auth' ) . $sub->secret );
+		return hash_hmac( 'sha256', "{$args['sesan_action']}|{$args['sesan_sid']}|{$args['sesan_p']}|{$args['sesan_exp']}", wp_salt( 'auth' ) . $sub->secret );
 	}
 
 	public function test_url_round_trip() {
@@ -45,23 +45,23 @@ class Sesan_Test_Links extends WP_UnitTestCase {
 		$sub      = Sesan_Subscribers::create( 'bob@example.com', 'active' );
 		$args     = $this->args( Sesan_Links::url( 'change', $sub, 'new@example.com' ) );
 		$this->assertSame( $sub->id, Sesan_Links::verify( $args )->id );
-		$args['p'] = 'evil@example.com';
+		$args['sesan_p'] = 'evil@example.com';
 		$this->assertNull( Sesan_Links::verify( $args ) );
 	}
 
 	public function test_expired_link_rejected() {
 		$sub         = Sesan_Subscribers::create( 'bob@example.com', 'pending' );
 		$args        = $this->args( Sesan_Links::url( 'confirm', $sub ) );
-		$args['exp'] = (string) ( time() - 1 );
-		$args['sig'] = $this->sign( $args, $sub );
+		$args['sesan_exp'] = (string) ( time() - 1 );
+		$args['sesan_sig'] = $this->sign( $args, $sub );
 		$this->assertNull( Sesan_Links::verify( $args ) );
 	}
 
 	public function test_confirm_with_zero_exp_rejected() {
 		$sub         = Sesan_Subscribers::create( 'bob@example.com', 'pending' );
 		$args        = $this->args( Sesan_Links::url( 'confirm', $sub ) );
-		$args['exp'] = '0';
-		$args['sig'] = $this->sign( $args, $sub );
+		$args['sesan_exp'] = '0';
+		$args['sesan_sig'] = $this->sign( $args, $sub );
 		$this->assertNull( Sesan_Links::verify( $args ) );
 	}
 
@@ -76,10 +76,10 @@ class Sesan_Test_Links extends WP_UnitTestCase {
 		$sub = Sesan_Subscribers::create( 'bob@example.com', 'active' );
 		$this->assertNull( Sesan_Links::verify( array() ) );
 		$args = $this->args( Sesan_Links::url( 'manage', $sub ) );
-		unset( $args['sig'] );
+		unset( $args['sesan_sig'] );
 		$this->assertNull( Sesan_Links::verify( $args ) );
 		$args        = $this->args( Sesan_Links::url( 'manage', $sub ) );
-		$args['sid'] = '999999';
+		$args['sesan_sid'] = '999999';
 		$this->assertNull( Sesan_Links::verify( $args ) );
 	}
 
@@ -93,7 +93,7 @@ class Sesan_Test_Links extends WP_UnitTestCase {
 	public function test_manage_link_never_expires() {
 		$sub  = Sesan_Subscribers::create( 'bob@example.com', 'active' );
 		$args = $this->args( Sesan_Links::url( 'manage', $sub ) );
-		$this->assertSame( '0', $args['exp'] );
+		$this->assertSame( '0', $args['sesan_exp'] );
 		$this->assertNotNull( Sesan_Links::verify( $args ) );
 	}
 
@@ -101,7 +101,7 @@ class Sesan_Test_Links extends WP_UnitTestCase {
 		$sub     = Sesan_Subscribers::create( 'bob@example.com', 'active' );
 		$payload = 'a+b&c=d@example.com';
 		$args    = $this->args( Sesan_Links::url( 'change', $sub, $payload ) );
-		$this->assertSame( $payload, $args['p'] );
+		$this->assertSame( $payload, $args['sesan_p'] );
 		$this->assertSame( $sub->id, Sesan_Links::verify( $args )->id );
 	}
 }

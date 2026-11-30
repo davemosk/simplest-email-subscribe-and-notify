@@ -48,10 +48,10 @@ class Sesan_Links {
 		return add_query_arg(
 			array(
 				'sesan_action' => $action,
-				'sid'          => $sid,
-				'p'            => rawurlencode( $payload ),
-				'exp'          => $exp,
-				'sig'          => self::sign( $action, $sid, $payload, $exp, $sub->secret ),
+				'sesan_sid'    => $sid,
+				'sesan_p'      => rawurlencode( $payload ),
+				'sesan_exp'    => $exp,
+				'sesan_sig'    => self::sign( $action, $sid, $payload, $exp, $sub->secret ),
 			),
 			home_url( '/' )
 		);
@@ -60,19 +60,19 @@ class Sesan_Links {
 	/**
 	 * Verify link arguments.
 	 *
-	 * @param array $args Keys sesan_action, sid, p, exp, sig.
+	 * @param array $args Keys sesan_action, sesan_sid, sesan_p, sesan_exp, sesan_sig.
 	 * @return object|null The subscriber, or null if invalid.
 	 */
 	public static function verify( array $args ): ?object {
-		foreach ( array( 'sesan_action', 'sid', 'exp', 'sig' ) as $key ) {
+		foreach ( array( 'sesan_action', 'sesan_sid', 'sesan_exp', 'sesan_sig' ) as $key ) {
 			if ( ! isset( $args[ $key ] ) || ! is_scalar( $args[ $key ] ) ) {
 				return null;
 			}
 		}
-		$payload = isset( $args['p'] ) && is_scalar( $args['p'] ) ? (string) $args['p'] : '';
+		$payload = isset( $args['sesan_p'] ) && is_scalar( $args['sesan_p'] ) ? (string) $args['sesan_p'] : '';
 		$action  = (string) $args['sesan_action'];
-		$sid     = (int) $args['sid'];
-		$exp     = (int) $args['exp'];
+		$sid     = (int) $args['sesan_sid'];
+		$exp     = (int) $args['sesan_exp'];
 
 		if ( ! in_array( $action, self::ACTIONS, true ) ) {
 			return null;
@@ -81,7 +81,7 @@ class Sesan_Links {
 		if ( ! $sub ) {
 			return null;
 		}
-		if ( ! hash_equals( self::sign( $action, $sid, $payload, $exp, $sub->secret ), (string) $args['sig'] ) ) {
+		if ( ! hash_equals( self::sign( $action, $sid, $payload, $exp, $sub->secret ), (string) $args['sesan_sig'] ) ) {
 			return null;
 		}
 		if ( in_array( $action, array( 'confirm', 'change' ), true ) ) {
