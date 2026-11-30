@@ -96,4 +96,12 @@ class Sesan_Test_Links extends WP_UnitTestCase {
 		$this->assertSame( '0', $args['exp'] );
 		$this->assertNotNull( Sesan_Links::verify( $args ) );
 	}
+
+	public function test_payload_with_special_characters_round_trips() {
+		$sub     = Sesan_Subscribers::create( 'bob@example.com', 'active' );
+		$payload = 'a+b&c=d@example.com';
+		$args    = $this->args( Sesan_Links::url( 'change', $sub, $payload ) );
+		$this->assertSame( $payload, $args['p'] );
+		$this->assertSame( $sub->id, Sesan_Links::verify( $args )->id );
+	}
 }

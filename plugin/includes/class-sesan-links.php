@@ -49,7 +49,7 @@ class Sesan_Links {
 			array(
 				'sesan_action' => $action,
 				'sid'          => $sid,
-				'p'            => $payload,
+				'p'            => rawurlencode( $payload ),
 				'exp'          => $exp,
 				'sig'          => self::sign( $action, $sid, $payload, $exp, $sub->secret ),
 			),
