@@ -15,7 +15,7 @@ Simplicity is the governing value. When in doubt, it is left out.
 - Identical signup response for new, pending and active addresses (no enumeration).
 - Admin: Settings > Subscribe and Notify, and a top-level Subscribers menu. Per-post "Don't notify subscribers" toggle with send status and retry.
 - Optional first name on the signup form (setting "Ask for first name on the signup form", default on). Subscribers can change it on the manage page.
-- Configurable greeting (setting "Greeting", default `Hi {first_name},`) at the top of each email. Empty means no greeting line. Without a first name, `{first_name}` and the spaces and commas before it are removed, so `Kia ora {first_name}` becomes `Kia ora`.
+- Configurable greeting (setting "Greeting", default `Hi {first_name},`) at the top of each email. Empty means no greeting line. Without a first name, `{first_name}` and the spaces and commas before it are removed, so `Kia ora {first_name}` becomes `Kia ora`. Confirmation emails for new signups use the greeting without a name. `{first_name}` placed first in a sentence (`{first_name}, welcome`) leaves `, welcome` when there is no name, so use it only in the greeting.
 - CSV import and export on the Subscribers screen (see below).
 - Privacy policy text, data exporter and eraser. Uninstall removes all data on every site.
 
@@ -38,14 +38,17 @@ Placeholders in the subject, intro, button label, footer and postal address: `{s
 
 ## CSV import and export
 
-Subscribers > "Import subscribers" takes a CSV of up to 2 MB (comma, semicolon or tab separated). Save it as UTF-8, otherwise names in other encodings are dropped. The first row must be a header; matching ignores case, spaces, `_` and `-`:
+Subscribers > "Import subscribers" takes a CSV of up to 2 MB (comma, semicolon or tab separated). Save it as UTF-8; files saved by Excel in Windows-1252 are converted automatically; other encodings should be saved as UTF-8 first. The first row must be a header; matching ignores case, spaces, `_` and `-`:
 
 - email: `email`, `e-mail`, `emailaddress`, `mail`, `subscriberemail`
 - first name: `firstname`, `first`, `givenname`, `fname`
 - last name: `lastname`, `last`, `surname`, `familyname`, `lname`
 - full name: `name`, `fullname`, `subscribername` (split at the first space, only when there are no separate first/last columns)
+- status: `status`, `subscriberstatus`, `state`
 
-Imported people are active immediately and receive no email: consent is assumed, so import only people who agreed. Existing subscribers keep their status and only have missing names filled in. Invalid and duplicate rows are skipped, and a summary notice is shown.
+A full-name column next to a last-name column (and no first-name column) is used as the first name, unsplit. If the file has a status column, only rows marked active, subscribed or confirmed are imported; unsubscribed, bounced and unconfirmed rows are skipped.
+
+Imported people are active immediately and receive no email: consent is assumed, so import only people who agreed. Existing subscribers keep their status and only have missing names filled in. Invalid and duplicate rows are skipped, and a summary notice is shown. If the import page says 'The link you followed has expired', the file was larger than your server's upload limit.
 
 "Export CSV" downloads `email,first_name,last_name,status,subscribed,confirmed` as UTF-8 with a BOM. Cells that start with `=`, `+`, `-`, `@`, tab or CR are prefixed with `'` to defuse spreadsheet formulas.
 

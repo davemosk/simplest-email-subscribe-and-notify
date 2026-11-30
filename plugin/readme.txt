@@ -91,17 +91,20 @@ The signup form posts to `wp-admin/admin-post.php`, which must be reachable by l
 
 = How do I move subscribers from another plugin? =
 
-1. In the old plugin, export your subscribers as a CSV file. Save it as UTF-8 (names in other encodings are dropped).
+1. In the old plugin, export your subscribers as a CSV file. Save it as UTF-8 (files saved by Excel in Windows-1252 are converted automatically; other encodings should be saved as UTF-8 first).
 2. Go to Subscribers and use "Import subscribers" to upload the file (2 MB maximum). Commas, semicolons and tabs are detected.
-3. The first row must be a header. Recognised column names (case, spaces, `_` and `-` are ignored): email (`email`, `e-mail`, `emailaddress`, `mail`, `subscriberemail`), first name (`firstname`, `first`, `givenname`, `fname`), last name (`lastname`, `last`, `surname`, `familyname`, `lname`) and full name (`name`, `fullname`, `subscribername`). A full-name column is split at the first space, and only when there are no separate first and last name columns.
+3. The first row must be a header. Recognised column names (case, spaces, `_` and `-` are ignored): email (`email`, `e-mail`, `emailaddress`, `mail`, `subscriberemail`), first name (`firstname`, `first`, `givenname`, `fname`), last name (`lastname`, `last`, `surname`, `familyname`, `lname`) and full name (`name`, `fullname`, `subscribername`). A full-name column is split at the first space, and only when there are no separate first and last name columns. A full-name column next to a last-name column (and no first-name column) is used as the first name, unsplit. Status column names: `status`, `subscriberstatus`, `state`.
 4. Imported people are active immediately and no email is sent, because consent is assumed. Only import people who agreed to hear from you.
-5. Existing subscribers are not changed, apart from filling in a missing first or last name. Invalid and duplicate rows are skipped, and a summary is shown.
+5. If the file has a status column, only rows marked active, subscribed or confirmed are imported; unsubscribed, bounced and unconfirmed rows are skipped.
+6. Existing subscribers are not changed, apart from filling in a missing first or last name. Invalid and duplicate rows are skipped, and a summary is shown.
+
+If the import page says 'The link you followed has expired', the file was larger than your server's upload limit.
 
 Use "Export CSV" on the same screen to get your list back out (email, first_name, last_name, status, subscribed, confirmed).
 
 = Can I personalise the greeting? =
 
-Yes. Under Settings > Subscribe and Notify, edit "Greeting". The default is `Hi {first_name},`. Try `Kia ora {first_name}`. If a subscriber has no first name, `{first_name}` and any spaces or commas before it are removed, so "Kia ora {first_name}" becomes "Kia ora". Leave the field empty for no greeting line. `{first_name}` also works in the intro and footer. To stop asking for a first name, untick "Ask for first name on the signup form". Subscribers can change their first name on the manage page.
+Yes. Under Settings > Subscribe and Notify, edit "Greeting". The default is `Hi {first_name},`. Try `Kia ora {first_name}`. If a subscriber has no first name, `{first_name}` and any spaces or commas before it are removed, so "Kia ora {first_name}" becomes "Kia ora". Leave the field empty for no greeting line. `{first_name}` also works in the intro and footer. To stop asking for a first name, untick "Ask for first name on the signup form". Subscribers can change their first name on the manage page. Confirmation emails for new signups use the greeting without a name. `{first_name}` placed first in a sentence (`{first_name}, welcome`) leaves `, welcome` when there is no name, so use it only in the greeting.
 
 = Is any data sent to third parties? =
 
