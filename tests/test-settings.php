@@ -46,6 +46,25 @@ class Sesan_Test_Settings extends WP_UnitTestCase {
 		$this->assertSame( '', Sesan_Settings::sanitize( array( 'greeting' => '' ) )['greeting'] );
 	}
 
+	public function test_sanitize_keeps_ask_first_name_when_missing() {
+		delete_option( Sesan_Settings::OPTION );
+		$this->assertTrue( Sesan_Settings::sanitize( array( 'greeting' => 'Hi' ) )['ask_first_name'] );
+
+		update_option(
+			Sesan_Settings::OPTION,
+			array_merge( Sesan_Settings::defaults(), array( 'ask_first_name' => false ) )
+		);
+		$this->assertFalse( Sesan_Settings::sanitize( array( 'greeting' => 'Hi' ) )['ask_first_name'] );
+		$this->assertTrue( Sesan_Settings::sanitize( array( 'ask_first_name' => '1' ) )['ask_first_name'] );
+
+		update_option(
+			Sesan_Settings::OPTION,
+			array_merge( Sesan_Settings::defaults(), array( 'ask_first_name' => true ) )
+		);
+		$this->assertTrue( Sesan_Settings::sanitize( array( 'greeting' => 'Hi' ) )['ask_first_name'] );
+		$this->assertFalse( Sesan_Settings::sanitize( array( 'ask_first_name' => '0' ) )['ask_first_name'] );
+	}
+
 	public function test_default_template_text_is_translatable() {
 		$filter = static function ( $translation, $text, $domain ) {
 			return 'simplest-email-subscribe-and-notify' === $domain ? 'T:' . $text : $translation;

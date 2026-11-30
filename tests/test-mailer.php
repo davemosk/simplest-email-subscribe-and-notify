@@ -112,10 +112,21 @@ class Sesan_Test_Mailer extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'Hi,', $r['html'] );
 	}
 
-	public function test_confirmation_email_has_greeting() {
-		$sub = Sesan_Subscribers::create( 'conf@example.com', 'pending', 'Aroha' );
+	public function test_signup_confirmation_greeting_omits_unverified_name() {
+		$sub = Sesan_Subscribers::create( 'conf@example.com', 'pending', 'win at example.biz' );
 		reset_phpmailer_instance();
 		$this->assertTrue( Sesan_Mailer::send_confirmation( $sub ) );
+		$mail = tests_retrieve_phpmailer_instance();
+		$this->assertStringContainsString( 'Hi,', $mail->get_sent()->body );
+		$this->assertStringNotContainsString( 'example.biz', $mail->get_sent()->body );
+		$this->assertStringNotContainsString( 'example.biz', $mail->AltBody );
+		$this->assertStringStartsWith( "Hi,\n\nPlease confirm", $mail->AltBody );
+	}
+
+	public function test_change_confirmation_greeting_keeps_name() {
+		$sub = Sesan_Subscribers::create( 'chg@example.com', 'active', 'Aroha' );
+		reset_phpmailer_instance();
+		$this->assertTrue( Sesan_Mailer::send_change_confirmation( $sub, 'chg2@example.com' ) );
 		$mail = tests_retrieve_phpmailer_instance();
 		$this->assertStringContainsString( 'Hi Aroha,', $mail->get_sent()->body );
 		$this->assertStringStartsWith( "Hi Aroha,\n\nPlease confirm", $mail->AltBody );
@@ -234,7 +245,9 @@ class Sesan_Test_Mailer extends WP_UnitTestCase {
 	public function test_send_test_without_posts_uses_dummy() {
 		reset_phpmailer_instance();
 		$this->assertTrue( Sesan_Mailer::send_test( 'admin@example.com' ) );
-		$this->assertSame( 'admin@example.com', tests_retrieve_phpmailer_instance()->get_sent()->to[0][0] );
+		$mail = tests_retrieve_phpmailer_instance();
+		$this->assertSame( 'admin@example.com', $mail->get_sent()->to[0][0] );
+		$this->assertStringStartsWith( 'Hi Aroha,', $mail->AltBody );
 	}
 
 	/**

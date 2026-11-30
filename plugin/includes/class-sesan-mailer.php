@@ -355,7 +355,7 @@ class Sesan_Mailer {
 			sprintf( __( 'Please confirm your subscription to %s.', 'simplest-email-subscribe-and-notify' ), $site ),
 			__( 'Confirm subscription', 'simplest-email-subscribe-and-notify' ),
 			Sesan_Links::url( 'confirm', $sub ),
-			(string) ( $sub->first_name ?? '' )
+			'' // A name typed at signup is unverified until the person confirms.
 		);
 	}
 
@@ -515,8 +515,9 @@ class Sesan_Mailer {
 			)
 		);
 		$dummy = (object) array(
-			'id'     => 0,
-			'secret' => '',
+			'id'         => 0,
+			'secret'     => '',
+			'first_name' => 'Aroha',
 		);
 		$vars  = self::placeholders( $post, $dummy );
 

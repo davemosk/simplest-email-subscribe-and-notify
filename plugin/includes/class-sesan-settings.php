@@ -59,13 +59,16 @@ class Sesan_Settings {
 	}
 
 	/**
-	 * Sanitise submitted settings. Missing keys take their defaults.
+	 * Sanitise submitted settings. Missing keys take their defaults, except
+	 * ask_first_name, which keeps its stored value.
 	 *
 	 * @param array $input Raw input.
 	 * @return array
 	 */
 	public static function sanitize( array $input ): array {
-		$out = self::defaults();
+		$out     = self::defaults();
+		$stored  = get_option( self::OPTION, array() );
+		$current = array_merge( $out, is_array( $stored ) ? $stored : array() );
 
 		if ( isset( $input['batch_size'] ) ) {
 			$out['batch_size'] = max( 1, min( 500, (int) $input['batch_size'] ) );
@@ -82,13 +85,13 @@ class Sesan_Settings {
 		foreach ( array( 'greeting', 'subject', 'button_label' ) as $key ) {
 			$out[ $key ] = trim( preg_replace( '/\s*[\r\n]+\s*/', ' ', $out[ $key ] ) );
 		}
-		$out['ask_first_name'] = ! empty( $input['ask_first_name'] );
+		// The settings form posts a hidden "0"; a missing key keeps the stored value.
+		$out['ask_first_name'] = array_key_exists( 'ask_first_name', $input ) ? ! empty( $input['ask_first_name'] ) : (bool) $current['ask_first_name'];
 		foreach ( array( 'turnstile_site_key', 'turnstile_secret_key' ) as $key ) {
 			$out[ $key ] = trim( $out[ $key ] );
 		}
 
 		// An empty secret keeps the stored one unless "Clear" was ticked.
-		$stored = get_option( self::OPTION, array() );
 		if ( '' === $out['turnstile_secret_key'] && empty( $input['turnstile_secret_clear'] ) && is_array( $stored ) && isset( $stored['turnstile_secret_key'] ) && is_string( $stored['turnstile_secret_key'] ) ) {
 			$out['turnstile_secret_key'] = $stored['turnstile_secret_key'];
 		}
