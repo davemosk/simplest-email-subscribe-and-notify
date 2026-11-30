@@ -521,7 +521,12 @@ class Sesan_Mailer {
 		);
 		$vars  = self::placeholders( $post, $dummy );
 
-		$vars['post_url']        = '#';
+		// The read link is a real permalink (or the home page if there are no
+		// posts yet). Manage/unsubscribe links are signed per subscriber, and
+		// this sample has no subscriber, so they stay inert.
+		if ( '#' === $vars['post_url'] ) {
+			$vars['post_url'] = home_url( '/' );
+		}
 		$vars['manage_url']      = '#';
 		$vars['unsubscribe_url'] = '#';
 

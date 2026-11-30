@@ -248,6 +248,17 @@ class Sesan_Test_Mailer extends WP_UnitTestCase {
 		$mail = tests_retrieve_phpmailer_instance();
 		$this->assertSame( 'admin@example.com', $mail->get_sent()->to[0][0] );
 		$this->assertStringStartsWith( 'Hi Aroha,', $mail->AltBody );
+		$this->assertStringContainsString( ': ' . home_url( '/' ), $mail->AltBody, 'With no posts, the read link goes to the home page.' );
+	}
+
+	public function test_send_test_read_link_points_to_latest_post() {
+		$id        = self::factory()->post->create( array( 'post_title' => 'Latest' ) );
+		$permalink = get_permalink( $id );
+		reset_phpmailer_instance();
+		$this->assertTrue( Sesan_Mailer::send_test( 'admin@example.com' ) );
+		$mail = tests_retrieve_phpmailer_instance();
+		$this->assertStringContainsString( ': ' . $permalink, $mail->AltBody );
+		$this->assertStringContainsString( 'href="' . esc_url( $permalink ) . '"', $mail->Body );
 	}
 
 	/**
