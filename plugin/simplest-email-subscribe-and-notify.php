@@ -39,5 +39,6 @@ require_once SESAN_DIR . 'includes/class-sesan-privacy.php';
 require_once SESAN_DIR . 'includes/class-sesan-plugin.php';
 
 register_activation_hook( SESAN_FILE, array( 'Sesan_Install', 'activate' ) );
+register_deactivation_hook( SESAN_FILE, array( 'Sesan_Install', 'deactivate' ) );
 
 add_action( 'plugins_loaded', array( 'Sesan_Plugin', 'boot' ) );

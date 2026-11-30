@@ -111,10 +111,53 @@ class Sesan_Test_Install extends WP_UnitTestCase {
 		$this->assertSame( Sesan_Install::DB_VERSION, get_option( 'sesan_db_version' ) );
 	}
 
+	/**
+	 * Pretend the plugin is network-active.
+	 */
+	private function network_activate(): void {
+		add_filter(
+			'pre_site_option_active_sitewide_plugins',
+			static function () {
+				return array( plugin_basename( SESAN_FILE ) => time() );
+			}
+		);
+	}
+
+	/**
+	 * Drop plugin tables left behind for non-main sites by earlier runs, so a
+	 * reused blog ID does not look installed.
+	 */
+	private function drop_orphaned_site_tables(): void {
+		global $wpdb;
+		$like = $wpdb->esc_like( $wpdb->base_prefix ) . '%' . $wpdb->esc_like( '_sesan_' ) . '%';
+		foreach ( $wpdb->get_col( $wpdb->prepare( 'SHOW TABLES LIKE %s', $like ) ) as $table ) { // phpcs:ignore WordPress.DB
+			if ( ! in_array( $table, array( Sesan_Install::subscribers_table(), Sesan_Install::queue_table() ), true ) ) {
+				$wpdb->query( "DROP TABLE IF EXISTS `{$table}`" ); // phpcs:ignore WordPress.DB
+			}
+		}
+	}
+
+	public function test_new_site_skipped_when_not_network_active() {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Multisite only.' );
+		}
+		$this->drop_orphaned_site_tables();
+		$id = self::factory()->blog->create();
+		switch_to_blog( $id );
+		$subs  = Sesan_Install::subscribers_table();
+		$queue = Sesan_Install::queue_table();
+		$this->assertFalse( $this->table_exists( $subs ) );
+		$this->assertFalse( $this->table_exists( $queue ) );
+		$this->assertFalse( get_option( 'sesan_db_version' ) );
+		restore_current_blog();
+		wp_delete_site( $id );
+	}
+
 	public function test_new_site_gets_tables() {
 		if ( ! is_multisite() ) {
 			$this->markTestSkipped( 'Multisite only.' );
 		}
+		$this->network_activate();
 		$id = self::factory()->blog->create();
 		switch_to_blog( $id );
 		$subs  = Sesan_Install::subscribers_table();
@@ -129,13 +172,55 @@ class Sesan_Test_Install extends WP_UnitTestCase {
 		if ( ! is_multisite() ) {
 			$this->markTestSkipped( 'Multisite only.' );
 		}
+		$this->network_activate();
 		$id = self::factory()->blog->create();
 		switch_to_blog( $id );
 		$subs  = Sesan_Install::subscribers_table();
 		$queue = Sesan_Install::queue_table();
+		$this->assertTrue( $this->table_exists( $subs ) );
 		restore_current_blog();
 		wp_delete_site( $id );
 		$this->assertFalse( $this->table_exists( $subs ) );
 		$this->assertFalse( $this->table_exists( $queue ) );
+	}
+
+	public function test_deactivation_hook_registered() {
+		$this->assertNotFalse( has_action( 'deactivate_' . plugin_basename( SESAN_FILE ), array( 'Sesan_Install', 'deactivate' ) ) );
+	}
+
+	public function test_deactivate_clears_cron_and_keeps_data() {
+		Sesan_Install::install_site();
+		$sub = Sesan_Subscribers::create( 'keep@example.com', 'active' );
+		Sesan_Install::deactivate( false );
+		$this->assertFalse( wp_next_scheduled( 'sesan_process_queue' ) );
+		$this->assertFalse( wp_next_scheduled( 'sesan_daily_cleanup' ) );
+		$this->assertNotNull( Sesan_Subscribers::find( $sub->id ) );
+		$this->assertSame( Sesan_Install::DB_VERSION, get_option( 'sesan_db_version' ) );
+	}
+
+	public function test_network_deactivate_clears_cron_on_every_site() {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Multisite only.' );
+		}
+		$this->network_activate();
+		$id = self::factory()->blog->create();
+		Sesan_Install::install_site();
+		switch_to_blog( $id );
+		$this->assertNotFalse( wp_next_scheduled( 'sesan_process_queue' ) );
+		restore_current_blog();
+
+		Sesan_Install::deactivate( true );
+
+		$this->assertFalse( wp_next_scheduled( 'sesan_process_queue' ) );
+		$this->assertFalse( wp_next_scheduled( 'sesan_daily_cleanup' ) );
+		switch_to_blog( $id );
+		$this->assertFalse( wp_next_scheduled( 'sesan_process_queue' ) );
+		$this->assertFalse( wp_next_scheduled( 'sesan_daily_cleanup' ) );
+		$this->assertTrue( $this->table_exists( Sesan_Install::subscribers_table() ) );
+		restore_current_blog();
+
+		// Site deletion commits the transaction; reschedule here first.
+		Sesan_Install::install_site();
+		wp_delete_site( $id );
 	}
 }

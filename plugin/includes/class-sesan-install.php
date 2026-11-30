@@ -63,6 +63,40 @@ class Sesan_Install {
 	}
 
 	/**
+	 * Plugin deactivation handler: stop this plugin's cron events. Data stays.
+	 *
+	 * @param bool $network_wide Whether deactivated network-wide.
+	 * @return void
+	 */
+	public static function deactivate( bool $network_wide ): void {
+		if ( $network_wide && is_multisite() ) {
+			$ids = get_sites(
+				array(
+					'fields' => 'ids',
+					'number' => 0,
+				)
+			);
+			foreach ( $ids as $id ) {
+				switch_to_blog( (int) $id );
+				self::clear_cron();
+				restore_current_blog();
+			}
+			return;
+		}
+		self::clear_cron();
+	}
+
+	/**
+	 * Unschedule both recurring events for the current site.
+	 *
+	 * @return void
+	 */
+	private static function clear_cron(): void {
+		wp_clear_scheduled_hook( 'sesan_process_queue' );
+		wp_clear_scheduled_hook( 'sesan_daily_cleanup' );
+	}
+
+	/**
 	 * Re-run the idempotent install when the stored schema version differs,
 	 * which covers upgrades and sites that missed activation.
 	 *
@@ -141,8 +175,7 @@ class Sesan_Install {
 		delete_option( 'sesan_db_version' );
 		delete_option( 'sesan_activated_at' );
 		delete_option( Sesan_Settings::OPTION );
-		wp_clear_scheduled_hook( 'sesan_process_queue' );
-		wp_clear_scheduled_hook( 'sesan_daily_cleanup' );
+		self::clear_cron();
 		delete_post_meta_by_key( '_sesan_skip' );
 		delete_post_meta_by_key( '_sesan_notified' );
 		self::delete_transients();
@@ -204,6 +237,12 @@ class Sesan_Install {
 	 * @return void
 	 */
 	public static function on_initialize_site( $site ): void {
+		if ( ! function_exists( 'is_plugin_active_for_network' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		}
+		if ( ! is_plugin_active_for_network( plugin_basename( SESAN_FILE ) ) ) {
+			return;
+		}
 		switch_to_blog( (int) $site->blog_id );
 		self::install_site();
 		restore_current_blog();
