@@ -160,25 +160,17 @@ class Sesan_Subscribers_List_Table extends WP_List_Table {
 	}
 
 	/**
-	 * Email column with the Delete row action.
+	 * Email column, linking to the edit screen, with Edit and Delete row actions.
 	 *
 	 * @param object $item Row.
 	 * @return string
 	 */
 	protected function column_email( $item ) {
-		$url = wp_nonce_url(
-			add_query_arg(
-				array(
-					'action' => 'sesan_delete_subscriber',
-					'id'     => (int) $item->id,
-				),
-				admin_url( 'admin-post.php' )
-			),
-			'sesan_delete_subscriber_' . (int) $item->id
-		);
-		return '<strong>' . esc_html( $item->email ) . '</strong>' . $this->row_actions(
+		$edit = esc_url( Sesan_Admin_Subscribers::edit_url( (int) $item->id ) );
+		return '<strong><a class="row-title" href="' . $edit . '">' . esc_html( $item->email ) . '</a></strong>' . $this->row_actions(
 			array(
-				'delete' => '<a href="' . esc_url( $url ) . '">' . esc_html__( 'Delete', 'simplest-email-subscribe-and-notify' ) . '</a>',
+				'edit'   => '<a href="' . $edit . '">' . esc_html__( 'Edit', 'simplest-email-subscribe-and-notify' ) . '</a>',
+				'delete' => Sesan_Admin_Subscribers::delete_link( (int) $item->id ),
 			)
 		);
 	}
@@ -201,7 +193,7 @@ class Sesan_Subscribers_List_Table extends WP_List_Table {
 	 * @return string
 	 */
 	protected function column_status( $item ) {
-		return esc_html( 'active' === $item->status ? __( 'Active', 'simplest-email-subscribe-and-notify' ) : __( 'Pending', 'simplest-email-subscribe-and-notify' ) );
+		return esc_html( Sesan_Admin_Subscribers::status_label( $item ) );
 	}
 
 	/**
@@ -211,7 +203,7 @@ class Sesan_Subscribers_List_Table extends WP_List_Table {
 	 * @return string
 	 */
 	protected function column_created_at( $item ) {
-		return esc_html( get_date_from_gmt( $item->created_at, get_option( 'date_format' ) . ' ' . get_option( 'time_format' ) ) );
+		return esc_html( Sesan_Admin_Subscribers::subscribed_at( $item ) );
 	}
 
 	/**

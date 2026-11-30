@@ -27,6 +27,7 @@ class Sesan_Admin_Subscribers {
 		add_action( 'admin_menu', array( __CLASS__, 'add_menu' ) );
 		add_action( 'admin_post_sesan_add_subscriber', array( __CLASS__, 'handle_add' ) );
 		add_action( 'admin_post_sesan_delete_subscriber', array( __CLASS__, 'handle_delete' ) );
+		add_action( 'admin_post_sesan_edit_subscriber', array( __CLASS__, 'handle_edit' ) );
 		add_action( 'admin_post_sesan_import', array( __CLASS__, 'handle_import' ) );
 		add_action( 'admin_post_sesan_export', array( __CLASS__, 'handle_export' ) );
 	}
@@ -118,6 +119,84 @@ class Sesan_Admin_Subscribers {
 	}
 
 	/**
+	 * URL of the edit screen for a subscriber.
+	 *
+	 * @param int $id Subscriber ID.
+	 * @return string
+	 */
+	public static function edit_url( int $id ): string {
+		return add_query_arg(
+			array(
+				'page' => self::SLUG,
+				'edit' => $id,
+			),
+			admin_url( 'admin.php' )
+		);
+	}
+
+	/**
+	 * The nonced Delete link for a subscriber.
+	 *
+	 * @param int    $id    Subscriber ID.
+	 * @param string $label Optional link text.
+	 * @return string
+	 */
+	public static function delete_link( int $id, string $label = '' ): string {
+		return '<a href="' . esc_url( self::delete_url( $id ) ) . '" class="submitdelete">'
+			. esc_html( '' !== $label ? $label : __( 'Delete', 'simplest-email-subscribe-and-notify' ) ) . '</a>';
+	}
+
+	/**
+	 * Nonced URL that deletes a subscriber.
+	 *
+	 * @param int $id Subscriber ID.
+	 * @return string
+	 */
+	public static function delete_url( int $id ): string {
+		return wp_nonce_url(
+			add_query_arg(
+				array(
+					'action' => 'sesan_delete_subscriber',
+					'id'     => $id,
+				),
+				admin_url( 'admin-post.php' )
+			),
+			'sesan_delete_subscriber_' . $id
+		);
+	}
+
+	/**
+	 * Translated status label.
+	 *
+	 * @param object $sub Subscriber.
+	 * @return string
+	 */
+	public static function status_label( object $sub ): string {
+		return 'active' === $sub->status ? __( 'Active', 'simplest-email-subscribe-and-notify' ) : __( 'Pending', 'simplest-email-subscribe-and-notify' );
+	}
+
+	/**
+	 * Subscribed date and time in the site's timezone and formats.
+	 *
+	 * @param object $sub Subscriber.
+	 * @return string
+	 */
+	public static function subscribed_at( object $sub ): string {
+		return (string) get_date_from_gmt( $sub->created_at, get_option( 'date_format' ) . ' ' . get_option( 'time_format' ) );
+	}
+
+	/**
+	 * A sanitised text field from the POST body, or ''.
+	 *
+	 * @param string $key Field name.
+	 * @return string
+	 */
+	private static function posted( string $key ): string {
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Callers verify the nonce first.
+		return isset( $_POST[ $key ] ) && is_scalar( $_POST[ $key ] ) ? sanitize_text_field( wp_unslash( (string) $_POST[ $key ] ) ) : '';
+	}
+
+	/**
 	 * Die unless the current user may manage subscribers.
 	 *
 	 * @return void
@@ -133,7 +212,7 @@ class Sesan_Admin_Subscribers {
 	 *
 	 * @param string $notice Notice key.
 	 * @param int    $count  Optional count.
-	 * @param int[]  $extra  Optional extra integer query args.
+	 * @param int[]  $extra  Optional extra integer query args, e.g. edit => ID.
 	 * @return void
 	 */
 	private static function back( string $notice, int $count = 0, array $extra = array() ): void {
@@ -159,11 +238,36 @@ class Sesan_Admin_Subscribers {
 	public static function handle_add(): void {
 		self::require_cap();
 		check_admin_referer( 'sesan_add_subscriber' );
-		$email = isset( $_POST['email'] ) ? sanitize_text_field( wp_unslash( $_POST['email'] ) ) : '';
-		$first = isset( $_POST['first_name'] ) ? sanitize_text_field( wp_unslash( $_POST['first_name'] ) ) : '';
-		$last  = isset( $_POST['last_name'] ) ? sanitize_text_field( wp_unslash( $_POST['last_name'] ) ) : '';
-		$skip  = ! empty( $_POST['skip'] );
-		self::back( self::add( $email, $skip, $first, $last ) );
+		self::back( self::add( self::posted( 'email' ), ! empty( $_POST['skip'] ), self::posted( 'first_name' ), self::posted( 'last_name' ) ) );
+	}
+
+	/**
+	 * Handle the edit screen form. Saves straight away: no confirmation
+	 * email and no alert, like the admin's other changes.
+	 *
+	 * @return void
+	 */
+	public static function handle_edit(): void {
+		self::require_cap();
+		$id = isset( $_POST['id'] ) ? absint( $_POST['id'] ) : 0;
+		check_admin_referer( 'sesan_edit_subscriber_' . $id );
+		$sub = Sesan_Subscribers::find( $id );
+		if ( ! $sub ) {
+			self::back( 'not_found' );
+			return;
+		}
+		$back  = array( 'edit' => $id );
+		$email = Sesan_Subscribers::normalize_email( self::posted( 'email' ) );
+		if ( '' === $email ) {
+			self::back( 'invalid', 0, $back );
+			return;
+		}
+		if ( $email !== $sub->email && ! Sesan_Subscribers::change_email( $id, $email ) ) {
+			self::back( 'exists', 0, $back );
+			return;
+		}
+		Sesan_Subscribers::set_names( $id, self::posted( 'first_name' ), self::posted( 'last_name' ) );
+		self::back( 'updated' );
 	}
 
 	/**
@@ -375,6 +479,8 @@ class Sesan_Admin_Subscribers {
 			'exists'                 => array( 'warning', __( 'That address is already subscribed or pending. Nothing was changed.', 'simplest-email-subscribe-and-notify' ) ),
 			'names_updated'          => array( 'success', __( 'That address is already subscribed. Missing name details were added.', 'simplest-email-subscribe-and-notify' ) ),
 			'invalid'                => array( 'error', __( 'That is not a valid email address.', 'simplest-email-subscribe-and-notify' ) ),
+			'updated'                => array( 'success', __( 'Subscriber updated.', 'simplest-email-subscribe-and-notify' ) ),
+			'not_found'              => array( 'error', __( 'That subscriber no longer exists.', 'simplest-email-subscribe-and-notify' ) ),
 			'import_no_file'         => array( 'error', __( 'No file was uploaded, or the upload failed. Choose a .csv file and try again.', 'simplest-email-subscribe-and-notify' ) ),
 			'import_too_large'       => array( 'error', __( 'That file is larger than 2 MB. Split it and import the parts.', 'simplest-email-subscribe-and-notify' ) ),
 			'import_no_email_column' => array( 'error', __( 'No email column found. Add a header row with a column named "email".', 'simplest-email-subscribe-and-notify' ) ),
@@ -410,12 +516,47 @@ class Sesan_Admin_Subscribers {
 	}
 
 	/**
+	 * Render the edit screen, built from the manage page's fields.
+	 *
+	 * @param int $id Subscriber ID.
+	 * @return void
+	 */
+	private static function render_edit( int $id ): void {
+		$sub  = Sesan_Subscribers::find( $id );
+		$list = admin_url( 'admin.php?page=' . self::SLUG );
+		echo '<div class="wrap sesan-edit"><h1 class="wp-heading-inline">' . esc_html__( 'Edit subscriber', 'simplest-email-subscribe-and-notify' ) . '</h1><hr class="wp-header-end" />';
+		if ( ! $sub ) {
+			echo '<div class="notice notice-error"><p>' . esc_html__( 'That subscriber no longer exists.', 'simplest-email-subscribe-and-notify' ) . '</p></div>';
+			echo '<p><a href="' . esc_url( $list ) . '">' . esc_html__( 'Back to subscribers', 'simplest-email-subscribe-and-notify' ) . '</a></p></div>';
+			return;
+		}
+		echo self::notice_html(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in notice_html().
+		echo '<style>.sesan-edit form label{display:block;font-weight:600}.sesan-edit form input[type=text],.sesan-edit form input[type=email]{width:25em;max-width:100%}</style>';
+		echo '<p>' . esc_html__( 'Status:', 'simplest-email-subscribe-and-notify' ) . ' <strong>' . esc_html( self::status_label( $sub ) ) . '</strong> &middot; '
+			. esc_html__( 'Subscribed:', 'simplest-email-subscribe-and-notify' ) . ' ' . esc_html( self::subscribed_at( $sub ) ) . '</p>';
+		echo '<p>' . esc_html__( 'Changes save straight away. Changing the address sends no confirmation email and stops links in earlier emails from working.', 'simplest-email-subscribe-and-notify' ) . '</p>';
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+		echo '<input type="hidden" name="action" value="sesan_edit_subscriber" /><input type="hidden" name="id" value="' . esc_attr( (string) $id ) . '" />';
+		wp_nonce_field( 'sesan_edit_subscriber_' . $id );
+		echo Sesan_Pages::field( 'email', 'email', __( 'Email address', 'simplest-email-subscribe-and-notify' ), (string) $sub->email, 'email' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in field().
+		echo Sesan_Pages::name_fields( $sub, true ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in field().
+		echo '<p>';
+		submit_button( __( 'Save changes', 'simplest-email-subscribe-and-notify' ), 'primary', 'submit', false );
+		echo ' <a class="button" href="' . esc_url( $list ) . '">' . esc_html__( 'Cancel', 'simplest-email-subscribe-and-notify' ) . '</a></p></form>';
+		echo '<p>' . self::delete_link( $id, __( 'Delete subscriber', 'simplest-email-subscribe-and-notify' ) ) . '</p></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in delete_link().
+	}
+
+	/**
 	 * Render the page.
 	 *
 	 * @return void
 	 */
 	public static function render_page(): void {
 		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		if ( isset( $_GET['edit'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only view.
+			self::render_edit( absint( $_GET['edit'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			return;
 		}
 		$table = self::list_table();

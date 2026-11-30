@@ -4,7 +4,7 @@ Tags: subscribe, email, notification, newsletter, new post
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 0.9.0
+Stable tag: 0.10.0
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -119,6 +119,9 @@ Yes. Under Settings > Subscribe and Notify, edit "Greeting". The default is `Hi 
 Only if you enable Cloudflare Turnstile. See "External service" above.
 
 == Changelog ==
+
+= 0.10.0 =
+* New: Edit on the Subscribers screen (or click an address) to change a subscriber's email, first name and last name. Changes save straight away, with no confirmation email and no alert. Changing the address stops links in earlier emails from working.
 
 = 0.9.0 =
 * New: in HTML emails, the site name links to your site wherever it appears: {site_name} in the intro, signoff, footer and postal address, and in the confirmation and "already subscribed" emails. The subject, the button and plain-text emails are unchanged.

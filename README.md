@@ -13,7 +13,7 @@ Simplicity is the governing value. When in doubt, it is left out.
 - Unsubscribing deletes the subscriber row. Unconfirmed signups are purged after 7 days.
 - Always-on anti-abuse: honeypot, minimum form time, per-IP rate limit. Optional Cloudflare Turnstile.
 - Identical signup response for new, pending and active addresses (no enumeration).
-- Admin: Settings > Subscribe and Notify, and a top-level Subscribers menu. Per-post "Don't notify subscribers" toggle with send status and retry.
+- Admin: Settings > Subscribe and Notify, and a top-level Subscribers menu. Edit a subscriber's email and names (same fields as their manage page) or delete them; admin edits save directly, with no confirmation email or alert. Per-post "Don't notify subscribers" toggle with send status and retry.
 - Subscriber alerts (default on): an email when someone confirms or unsubscribes, with their name, address and the new subscriber count. Sent to the alert address, else Reply-To, else From email, else the site's administration email. Admin imports, additions and deletions don't alert.
 - Optional sender details (Settings > Subscribe and Notify > Sender): From name, From email and Reply-To, applied only to this plugin's emails. The page warns if the From email isn't on the site's domain (a deliverability risk) or if WP Mail SMTP is forcing its own From. Other SMTP plugins and connected-account mailers (Gmail, Outlook) may also replace the From address.
 - Optional first name on the signup form (setting "Ask for first name on the signup form", default on) and optional last name ("Ask for last name on the signup form", default on). Subscribers can change them on the manage page. The last name is for knowing who your subscribers are; it isn't used in emails.

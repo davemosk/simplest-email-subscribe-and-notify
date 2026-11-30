@@ -293,6 +293,170 @@ class Sesan_Test_Admin_Subscribers extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Render the Subscribers page with the given GET args.
+	 *
+	 * @param array $get Query args.
+	 * @return string
+	 */
+	private function render( array $get = array() ): string {
+		$this->be_admin();
+		set_current_screen( 'toplevel_page_sesan-subscribers' );
+		$_GET     = $get;
+		$_REQUEST = $get;
+		ob_start();
+		Sesan_Admin_Subscribers::render_page();
+		return (string) ob_get_clean();
+	}
+
+	/**
+	 * Run the edit handler as an admin, returning the redirect location.
+	 *
+	 * @param int   $id   Subscriber ID.
+	 * @param array $post Posted fields.
+	 * @return string
+	 */
+	private function edit( int $id, array $post ): string {
+		$this->be_admin();
+		$_POST                = array_merge( array( 'id' => (string) $id ), $post );
+		$_REQUEST             = $_POST;
+		$_REQUEST['_wpnonce'] = wp_create_nonce( 'sesan_edit_subscriber_' . $id );
+		$seen                 = '';
+		add_filter(
+			'wp_redirect',
+			static function ( $location ) use ( &$seen ) {
+				$seen = $location;
+				return $location;
+			},
+			5
+		);
+		Sesan_Admin_Subscribers::handle_edit();
+		return $seen;
+	}
+
+	public function test_list_rows_have_edit_action() {
+		$sub  = Sesan_Subscribers::create( 'ed@example.com', 'active' );
+		$html = $this->render();
+		$url  = esc_url( Sesan_Admin_Subscribers::edit_url( (int) $sub->id ) );
+		$this->assertStringContainsString( 'page=sesan-subscribers&#038;edit=' . $sub->id, $url );
+		$this->assertStringContainsString( '<a class="row-title" href="' . $url . '">ed@example.com</a>', $html );
+		$this->assertStringContainsString( '<a href="' . $url . '">Edit</a>', $html );
+	}
+
+	public function test_edit_screen_shows_fields_status_and_delete() {
+		$sub  = Sesan_Subscribers::create( 'ed@example.com', 'pending', '<b>Ann</b>"', 'Lee' );
+		$html = $this->render( array( 'edit' => (string) $sub->id ) );
+		$this->assertStringContainsString( 'Edit subscriber', $html );
+		$this->assertStringContainsString( 'name="email" required autocomplete="email" value="ed@example.com"', $html );
+		$this->assertStringContainsString( 'name="first_name"', $html );
+		$this->assertStringNotContainsString( '<b>Ann', $html );
+		$this->assertStringContainsString( 'name="last_name" maxlength="100" autocomplete="family-name" value="Lee"', $html );
+		$this->assertStringContainsString( 'value="sesan_edit_subscriber"', $html );
+		$this->assertStringContainsString( 'name="_wpnonce" value="' . wp_create_nonce( 'sesan_edit_subscriber_' . $sub->id ) . '"', $html );
+		$this->assertStringContainsString( 'Pending', $html );
+		$this->assertStringContainsString( esc_url( Sesan_Admin_Subscribers::delete_url( (int) $sub->id ) ), $html );
+		$this->assertStringNotContainsString( 'Add subscriber', $html, 'Edit screen replaces the list page.' );
+	}
+
+	public function test_edit_screen_shows_last_name_even_when_not_collected() {
+		update_option( Sesan_Settings::OPTION, array( 'ask_last_name' => false ) );
+		$sub  = Sesan_Subscribers::create( 'ed@example.com', 'active' );
+		$html = $this->render( array( 'edit' => (string) $sub->id ) );
+		$this->assertStringContainsString( 'autocomplete="family-name"', $html, 'Uses the edit form, not the Add form.' );
+	}
+
+	public function test_edit_screen_for_missing_subscriber() {
+		$html = $this->render( array( 'edit' => '999999' ) );
+		$this->assertStringContainsString( 'That subscriber no longer exists.', $html );
+		$this->assertStringNotContainsString( 'value="sesan_edit_subscriber"', $html );
+	}
+
+	public function test_handle_edit_saves_directly_without_mail() {
+		$sub    = Sesan_Subscribers::create( 'old@example.com', 'active', 'Ann', 'Lee' );
+		$secret = $sub->secret;
+		reset_phpmailer_instance();
+		$seen = $this->edit(
+			(int) $sub->id,
+			array(
+				'email'      => ' New@Example.com ',
+				'first_name' => 'Annie',
+				'last_name'  => '',
+			)
+		);
+		$after = Sesan_Subscribers::find( (int) $sub->id );
+		$this->assertSame( 'new@example.com', $after->email );
+		$this->assertSame( 'Annie', $after->first_name );
+		$this->assertSame( '', $after->last_name );
+		$this->assertNotSame( $secret, $after->secret, 'Old links stop working after an address change.' );
+		$this->assertStringContainsString( 'sesan_notice=updated', $seen );
+		$this->assertStringNotContainsString( 'edit=', $seen );
+		$this->assertEmpty( tests_retrieve_phpmailer_instance()->get_sent() );
+		$this->assertSame( array(), $this->events() );
+	}
+
+	public function test_handle_edit_same_email_keeps_secret() {
+		$sub  = Sesan_Subscribers::create( 'same@example.com', 'active' );
+		$this->edit(
+			(int) $sub->id,
+			array(
+				'email'      => 'same@example.com',
+				'first_name' => 'Bo',
+				'last_name'  => 'Ng',
+			)
+		);
+		$after = Sesan_Subscribers::find( (int) $sub->id );
+		$this->assertSame( $sub->secret, $after->secret );
+		$this->assertSame( 'Bo', $after->first_name );
+	}
+
+	public function test_handle_edit_rejects_invalid_or_taken_email_and_changes_nothing() {
+		Sesan_Subscribers::create( 'taken@example.com', 'active' );
+		$sub = Sesan_Subscribers::create( 'me@example.com', 'active', 'Ann' );
+		foreach ( array(
+			'not-an-email'      => 'invalid',
+			'Taken@example.com' => 'exists',
+		) as $email => $notice ) {
+			$seen  = $this->edit(
+				(int) $sub->id,
+				array(
+					'email'      => $email,
+					'first_name' => 'Changed',
+					'last_name'  => '',
+				)
+			);
+			$after = Sesan_Subscribers::find( (int) $sub->id );
+			$this->assertSame( 'me@example.com', $after->email );
+			$this->assertSame( 'Ann', $after->first_name );
+			$this->assertStringContainsString( 'sesan_notice=' . $notice, $seen );
+			$this->assertStringContainsString( 'edit=' . $sub->id, $seen );
+		}
+	}
+
+	public function test_handle_edit_nonce_and_capability() {
+		$sub                  = Sesan_Subscribers::create( 'n@example.com', 'active' );
+		$_POST                = array(
+			'id'    => (string) $sub->id,
+			'email' => 'x@example.com',
+		);
+		$_REQUEST             = $_POST;
+		$_REQUEST['_wpnonce'] = wp_create_nonce( 'sesan_edit_subscriber_' . $sub->id );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		try {
+			Sesan_Admin_Subscribers::handle_edit();
+			$this->fail( 'Expected die for non-admin.' );
+		} catch ( WPDieException $e ) {
+			$this->assertSame( 'n@example.com', Sesan_Subscribers::find( (int) $sub->id )->email );
+		}
+		$this->be_admin();
+		$_REQUEST['_wpnonce'] = wp_create_nonce( 'sesan_edit_subscriber_' . ( $sub->id + 1 ) );
+		try {
+			Sesan_Admin_Subscribers::handle_edit();
+			$this->fail( 'Expected die for another row\'s nonce.' );
+		} catch ( WPDieException $e ) {
+			$this->assertSame( 'n@example.com', Sesan_Subscribers::find( (int) $sub->id )->email );
+		}
+	}
+
+	/**
 	 * Bulk delete uses the standard bulk nonce and capability.
 	 */
 	public function test_bulk_delete() {

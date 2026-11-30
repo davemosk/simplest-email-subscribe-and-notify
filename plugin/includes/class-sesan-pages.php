@@ -178,6 +178,40 @@ class Sesan_Pages {
 	}
 
 	/**
+	 * A labelled input in a paragraph. Shared with the admin edit screen.
+	 *
+	 * @param string $type         Input type: text or email.
+	 * @param string $name         Field name; the id is sesan-{name}.
+	 * @param string $label        Plain label.
+	 * @param string $value        Current value.
+	 * @param string $autocomplete Autocomplete token.
+	 * @return string
+	 */
+	public static function field( string $type, string $name, string $label, string $value, string $autocomplete ): string {
+		$id = 'sesan-' . str_replace( '_', '-', $name );
+		return '<p><label for="' . esc_attr( $id ) . '">' . esc_html( $label ) . '</label>'
+			. '<input type="' . esc_attr( $type ) . '" id="' . esc_attr( $id ) . '" name="' . esc_attr( $name ) . '"'
+			. ( 'email' === $type ? ' required' : ' maxlength="100"' )
+			. ' autocomplete="' . esc_attr( $autocomplete ) . '" value="' . esc_attr( $value ) . '"></p>';
+	}
+
+	/**
+	 * First and last name fields for a subscriber. Shared with the admin edit screen.
+	 *
+	 * @param object $sub       Subscriber.
+	 * @param bool   $show_last Always show the last name. Otherwise it is shown when
+	 *                          the site collects it, or when one is stored (so it can be seen and cleared).
+	 * @return string
+	 */
+	public static function name_fields( object $sub, bool $show_last = false ): string {
+		$html = self::field( 'text', 'first_name', __( 'First name', 'simplest-email-subscribe-and-notify' ), (string) $sub->first_name, 'given-name' );
+		if ( $show_last || Sesan_Settings::get( 'ask_last_name' ) || '' !== (string) ( $sub->last_name ?? '' ) ) {
+			$html .= self::field( 'text', 'last_name', __( 'Last name', 'simplest-email-subscribe-and-notify' ), (string) ( $sub->last_name ?? '' ), 'family-name' );
+		}
+		return $html;
+	}
+
+	/**
 	 * Generic invalid-link page.
 	 *
 	 * @return array
@@ -290,17 +324,9 @@ class Sesan_Pages {
 		) . '</p>';
 		$body .= self::form( $url, __( 'Unsubscribe', 'simplest-email-subscribe-and-notify' ), 'unsubscribe' );
 		$body .= '<h2>' . esc_html__( 'Your name', 'simplest-email-subscribe-and-notify' ) . '</h2>';
-		$name  = '<p><label for="sesan-first-name">' . esc_html__( 'First name', 'simplest-email-subscribe-and-notify' ) . '</label>'
-			. '<input type="text" id="sesan-first-name" name="first_name" maxlength="100" autocomplete="given-name" value="' . esc_attr( (string) $sub->first_name ) . '"></p>';
-		// Last name is shown when the site collects it, or when one is stored (so it can be seen and cleared).
-		if ( Sesan_Settings::get( 'ask_last_name' ) || '' !== (string) ( $sub->last_name ?? '' ) ) {
-			$name .= '<p><label for="sesan-last-name">' . esc_html__( 'Last name', 'simplest-email-subscribe-and-notify' ) . '</label>'
-				. '<input type="text" id="sesan-last-name" name="last_name" maxlength="100" autocomplete="family-name" value="' . esc_attr( (string) $sub->last_name ) . '"></p>';
-		}
-		$body .= self::form( $url, __( 'Save name', 'simplest-email-subscribe-and-notify' ), 'name', $name );
+		$body .= self::form( $url, __( 'Save name', 'simplest-email-subscribe-and-notify' ), 'name', self::name_fields( $sub ) );
 		$body .= '<h2>' . esc_html__( 'Change email', 'simplest-email-subscribe-and-notify' ) . '</h2>';
-		$field = '<p><label for="sesan-new-email">' . esc_html__( 'New email address', 'simplest-email-subscribe-and-notify' ) . '</label>'
-			. '<input type="email" id="sesan-new-email" name="new_email" required autocomplete="email"></p>';
+		$field = self::field( 'email', 'new_email', __( 'New email address', 'simplest-email-subscribe-and-notify' ), '', 'email' );
 		$body .= self::form( $url, __( 'Change email', 'simplest-email-subscribe-and-notify' ), 'change', $field );
 		return self::page( __( 'Manage subscription', 'simplest-email-subscribe-and-notify' ), $body, $status );
 	}
