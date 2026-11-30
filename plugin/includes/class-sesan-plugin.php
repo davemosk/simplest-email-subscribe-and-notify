@@ -27,6 +27,7 @@ class Sesan_Plugin {
 		add_action( 'wp_uninitialize_site', array( 'Sesan_Install', 'on_uninitialize_site' ) );
 		Sesan_Signup::register();
 		Sesan_Pages::register();
+		Sesan_Queue::register();
 		// Later tasks register their hooks here.
 	}
 }
