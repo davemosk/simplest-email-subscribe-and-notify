@@ -32,6 +32,9 @@ class Sesan_Test_Install extends WP_UnitTestCase {
 	}
 
 	public function test_activate_creates_tables() {
+		Sesan_Install::drop_tables();
+		$this->assertFalse( $this->table_exists( Sesan_Install::subscribers_table() ) );
+		$this->assertFalse( $this->table_exists( Sesan_Install::queue_table() ) );
 		Sesan_Install::activate( false );
 		$this->assertTrue( $this->table_exists( Sesan_Install::subscribers_table() ) );
 		$this->assertTrue( $this->table_exists( Sesan_Install::queue_table() ) );
