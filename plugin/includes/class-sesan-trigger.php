@@ -172,11 +172,8 @@ class Sesan_Trigger {
 			)
 		) . '</p>';
 		if ( $status['failed'] > 0 && current_user_can( 'edit_post', $post->ID ) ) {
-			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
-			echo '<input type="hidden" name="action" value="sesan_retry" />';
-			echo '<input type="hidden" name="post_id" value="' . esc_attr( (string) $post->ID ) . '" />';
-			wp_nonce_field( 'sesan_retry_' . $post->ID );
-			echo '<button type="submit" class="button">' . esc_html__( 'Retry failed', 'simplest-email-subscribe-and-notify' ) . '</button></form>';
+			$url = wp_nonce_url( admin_url( 'admin-post.php?action=sesan_retry&post_id=' . $post->ID ), 'sesan_retry_' . $post->ID );
+			echo '<a class="button" href="' . esc_url( $url ) . '">' . esc_html__( 'Retry failed', 'simplest-email-subscribe-and-notify' ) . '</a>';
 		}
 	}
 
@@ -206,7 +203,7 @@ class Sesan_Trigger {
 	 * @return void
 	 */
 	public static function handle_retry(): void {
-		$post_id = isset( $_POST['post_id'] ) ? absint( wp_unslash( $_POST['post_id'] ) ) : 0;
+		$post_id = isset( $_REQUEST['post_id'] ) ? absint( wp_unslash( $_REQUEST['post_id'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Verified on the next line.
 		check_admin_referer( 'sesan_retry_' . $post_id );
 		if ( ! $post_id || ! current_user_can( 'edit_post', $post_id ) ) {
 			wp_die( esc_html__( 'You are not allowed to do that.', 'simplest-email-subscribe-and-notify' ), '', array( 'response' => 403 ) );

@@ -257,11 +257,10 @@ class Sesan_Test_Trigger extends WP_UnitTestCase {
 		$wpdb->query( $wpdb->prepare( "UPDATE {$table} SET status = 'failed' WHERE post_id = %d", $id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery
 		$this->assertSame( 1, Sesan_Queue::status_for_post( $id )['failed'] );
 
-		$_POST['post_id']  = $id;
-		
-		$_REQUEST          = $_POST;
+		$_REQUEST['post_id'] = $id;
 
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+		$_REQUEST['_wpnonce'] = wp_create_nonce( 'sesan_retry_' . $id );
 		try {
 			Sesan_Trigger::handle_retry();
 			$this->fail( 'Expected wp_die.' );
@@ -290,5 +289,32 @@ class Sesan_Test_Trigger extends WP_UnitTestCase {
 		Sesan_Trigger::render_meta_box( get_post( $id ) );
 		$html = ob_get_clean();
 		$this->assertStringContainsString( 'Sent 0 of 1, 0 failed', $html );
+	}
+
+	/**
+	 * The retry control is a nonce link, never a nested form.
+	 */
+	public function test_meta_box_retry_is_nonce_link_not_form() {
+		$id = wp_insert_post(
+			array(
+				'post_title'  => 'L',
+				'post_status' => 'publish',
+			)
+		);
+		global $wpdb;
+		$table = Sesan_Install::queue_table();
+		$wpdb->query( $wpdb->prepare( "UPDATE {$table} SET status = 'failed' WHERE post_id = %d", $id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		ob_start();
+		Sesan_Trigger::render_meta_box( get_post( $id ) );
+		$html = ob_get_clean();
+
+		$this->assertStringNotContainsString( '<form', $html );
+		$this->assertSame( 1, preg_match( '/<a class="button" href="([^"]+)"[^>]*>Retry failed<\/a>/', $html, $m ) );
+		$url = html_entity_decode( $m[1] );
+		parse_str( (string) wp_parse_url( $url, PHP_URL_QUERY ), $q );
+		$this->assertSame( 'sesan_retry', $q['action'] );
+		$this->assertSame( (string) $id, $q['post_id'] );
+		$this->assertNotFalse( wp_verify_nonce( $q['_wpnonce'], 'sesan_retry_' . $id ) );
 	}
 }
