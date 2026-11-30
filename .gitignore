@@ -1,0 +1,4 @@
+node_modules/
+vendor/
+.superpowers/
+.phpunit.result.cache

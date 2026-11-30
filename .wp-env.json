@@ -1,0 +1,14 @@
+{
+	"core": null,
+	"phpVersion": "8.2",
+	"plugins": [
+		"https://downloads.wordpress.org/plugin/plugin-check.zip"
+	],
+	"mappings": {
+		"wp-content/plugins/simplest-email-subscribe-and-notify": "./plugin",
+		"wp-content/sesan-dev": "."
+	},
+	"config": {
+		"WP_DEBUG": true
+	}
+}
