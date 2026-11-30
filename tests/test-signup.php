@@ -1,0 +1,258 @@
+<?php
+/**
+ * Signup tests.
+ *
+ * @package simplest-email-subscribe-and-notify
+ * License: MIT
+ */
+
+/**
+ * Tests for Sesan_Signup.
+ */
+class Sesan_Test_Signup extends WP_UnitTestCase {
+
+	/**
+	 * Reset settings and mail capture.
+	 */
+	public function set_up() {
+		parent::set_up();
+		delete_option( Sesan_Settings::OPTION );
+		reset_phpmailer_instance();
+		add_filter(
+			'wp_mail_from',
+			static function () {
+				return 'site@example.com';
+			}
+		);
+		add_filter( 'sesan_exit_after_redirect', '__return_false' );
+	}
+
+	/**
+	 * Unique value per call.
+	 *
+	 * @param string $prefix Prefix.
+	 * @return string
+	 */
+	private function uniq( string $prefix ): string {
+		static $n = 0;
+		return $prefix . ( ++$n ) . '-' . wp_generate_password( 6, false );
+	}
+
+	/**
+	 * Unique email.
+	 *
+	 * @return string
+	 */
+	private function email(): string {
+		return strtolower( $this->uniq( 'u' ) ) . '@example.com';
+	}
+
+	/**
+	 * Unique IP.
+	 *
+	 * @return string
+	 */
+	private function ip(): string {
+		static $n = 0;
+		return '203.0.113.' . ( ++$n % 250 + 1 ) . '';
+	}
+
+	/**
+	 * Valid, old-enough token.
+	 *
+	 * @return string
+	 */
+	private function old_token(): string {
+		$ts = time() - 60;
+		return $ts . '.' . hash_hmac( 'sha256', "time|$ts", wp_salt( 'nonce' ) );
+	}
+
+	/**
+	 * New address created and mailed.
+	 */
+	public function test_new_address_created_pending_and_mailed() {
+		$email = $this->email();
+		$this->assertSame( 'created', Sesan_Signup::process( array( 'email' => $email ), $this->ip() ) );
+		$this->assertSame( 'pending', Sesan_Subscribers::find_by_email( $email )->status );
+		$this->assertCount( 1, tests_retrieve_phpmailer_instance()->mock_sent );
+	}
+
+	/**
+	 * Invalid email.
+	 */
+	public function test_invalid_email() {
+		$this->assertSame( 'invalid', Sesan_Signup::process( array( 'email' => 'nope' ), $this->ip() ) );
+		$this->assertSame( 'invalid', Sesan_Signup::process( array(), $this->ip() ) );
+	}
+
+	/**
+	 * Honeypot.
+	 */
+	public function test_honeypot_blocks() {
+		$email = $this->email();
+		$this->assertSame( 'blocked', Sesan_Signup::process( array( 'email' => $email, 'website' => 'http://spam' ), $this->ip() ) );
+		$this->assertNull( Sesan_Subscribers::find_by_email( $email ) );
+	}
+
+	/**
+	 * Too-fast token.
+	 */
+	public function test_fast_token_blocks() {
+		$ts    = time();
+		$token = $ts . '.' . hash_hmac( 'sha256', "time|$ts", wp_salt( 'nonce' ) );
+		$this->assertSame( 'blocked', Sesan_Signup::process( array( 'email' => $this->email(), 'sesan_t' => $token ), $this->ip() ) );
+		$this->assertSame( 'blocked', Sesan_Signup::process( array( 'email' => $this->email(), 'sesan_t' => 'garbage' ), $this->ip() ) );
+		$this->assertSame( 'created', Sesan_Signup::process( array( 'email' => $this->email(), 'sesan_t' => $this->old_token() ), $this->ip() ) );
+	}
+
+	/**
+	 * No-JS path.
+	 */
+	public function test_missing_token_allowed() {
+		$this->assertSame( 'created', Sesan_Signup::process( array( 'email' => $this->email(), 'sesan_t' => '' ), $this->ip() ) );
+	}
+
+	/**
+	 * Sixth signup from one IP is limited.
+	 */
+	public function test_ip_rate_limit_sixth_limited() {
+		$ip = $this->ip();
+		for ( $i = 0; $i < 5; $i++ ) {
+			$this->assertSame( 'created', Sesan_Signup::process( array( 'email' => $this->email() ), $ip ) );
+		}
+		$this->assertSame( 'limited', Sesan_Signup::process( array( 'email' => $this->email() ), $ip ) );
+	}
+
+	/**
+	 * Resends capped at three.
+	 */
+	public function test_pending_resend_capped_after_three() {
+		$email = $this->email();
+		$this->assertSame( 'created', Sesan_Signup::process( array( 'email' => $email ), $this->ip() ) );
+		for ( $i = 0; $i < 3; $i++ ) {
+			$this->assertSame( 'resent', Sesan_Signup::process( array( 'email' => $email ), $this->ip() ) );
+		}
+		$this->assertSame( 'capped', Sesan_Signup::process( array( 'email' => $email ), $this->ip() ) );
+	}
+
+	/**
+	 * Active address sends nothing.
+	 */
+	public function test_active_address_noop_sends_nothing() {
+		$email = $this->email();
+		Sesan_Subscribers::create( $email, 'active' );
+		$this->assertSame( 'noop', Sesan_Signup::process( array( 'email' => $email ), $this->ip() ) );
+		$this->assertCount( 0, tests_retrieve_phpmailer_instance()->mock_sent );
+	}
+
+	/**
+	 * Turnstile failure blocks; success passes.
+	 */
+	public function test_turnstile_failure_blocks() {
+		update_option(
+			Sesan_Settings::OPTION,
+			array(
+				'turnstile_site_key'   => 'site',
+				'turnstile_secret_key' => 'secret',
+			)
+		);
+		$success = false;
+		add_filter(
+			'pre_http_request',
+			static function () use ( &$success ) {
+				return array(
+					'response' => array( 'code' => 200, 'message' => 'OK' ),
+					'body'     => wp_json_encode( array( 'success' => $success ) ),
+					'headers'  => array(),
+					'cookies'  => array(),
+				);
+			}
+		);
+		$email = $this->email();
+		$this->assertSame( 'blocked', Sesan_Signup::process( array( 'email' => $email, 'cf-turnstile-response' => 'x' ), $this->ip() ) );
+		$this->assertNull( Sesan_Subscribers::find_by_email( $email ) );
+		$success = true;
+		$this->assertSame( 'created', Sesan_Signup::process( array( 'email' => $email, 'cf-turnstile-response' => 'x' ), $this->ip() ) );
+	}
+
+	/**
+	 * Run handle_post and capture the redirect location.
+	 *
+	 * @param array $post Posted fields.
+	 * @return string
+	 */
+	private function post( array $post ): string {
+		$_POST                     = wp_slash( $post );
+		$_SERVER['REMOTE_ADDR']    = $this->ip();
+		$location                  = '';
+		$cb                        = static function ( $loc ) use ( &$location ) {
+			$location = $loc;
+			return false;
+		};
+		add_filter( 'wp_redirect', $cb );
+		Sesan_Signup::handle_post();
+		remove_filter( 'wp_redirect', $cb );
+		$_POST = array();
+		return $location;
+	}
+
+	/**
+	 * Same redirect for noop and created.
+	 */
+	public function test_redirect_identical_for_noop_and_created() {
+		$email = $this->email();
+		$back  = home_url( '/blog/' );
+		$a     = $this->post( array( 'email' => $email, 'redirect_to' => $back ) );
+		$b     = $this->post( array( 'email' => $email, 'redirect_to' => $back ) );
+		Sesan_Subscribers::activate( Sesan_Subscribers::find_by_email( $email )->id );
+		$c = $this->post( array( 'email' => $email, 'redirect_to' => $back ) );
+		$this->assertSame( home_url( '/blog/?sesan_subscribed=1' ), $a );
+		$this->assertSame( $a, $b );
+		$this->assertSame( $a, $c );
+		$this->assertStringContainsString( 'sesan_subscribed=invalid', $this->post( array( 'email' => 'bad', 'redirect_to' => $back . '?sesan_subscribed=1' ) ) );
+	}
+
+	/**
+	 * Offsite redirect falls back to home.
+	 */
+	public function test_redirect_to_offsite_rejected() {
+		$loc = $this->post( array( 'email' => $this->email(), 'redirect_to' => 'https://evil.example.org/x' ) );
+		$this->assertSame( home_url( '/?sesan_subscribed=1' ), $loc );
+	}
+
+	/**
+	 * Form markup.
+	 */
+	public function test_form_escapes_and_contains_honeypot() {
+		$_GET['sesan_subscribed'] = '"><script>x</script>';
+		$_SERVER['REQUEST_URI']   = '/p/?a="><script>y</script>';
+		$html                     = Sesan_Signup::render_form();
+		$html2                    = Sesan_Signup::render_form();
+		unset( $_GET['sesan_subscribed'] );
+		$_SERVER['REQUEST_URI'] = '/';
+		$this->assertStringNotContainsString( '<script>', $html );
+		$this->assertStringContainsString( 'name="website"', $html );
+		$this->assertStringContainsString( 'aria-hidden="true"', $html );
+		$this->assertStringContainsString( 'tabindex="-1"', $html );
+		$this->assertStringContainsString( 'autocomplete="off"', $html );
+		$this->assertStringContainsString( 'name="sesan_t"', $html );
+		$this->assertStringContainsString( 'value="sesan_subscribe"', $html );
+		preg_match( '/<label for="([^"]+)"/', $html, $m1 );
+		preg_match( '/<label for="([^"]+)"/', $html2, $m2 );
+		$this->assertNotSame( $m1[1], $m2[1] );
+
+		$_GET['sesan_subscribed'] = '1';
+		$this->assertStringContainsString( 'role="status"', Sesan_Signup::render_form() );
+		unset( $_GET['sesan_subscribed'] );
+	}
+
+	/**
+	 * Token route.
+	 */
+	public function test_form_token_route_no_store() {
+		$res = rest_do_request( new WP_REST_Request( 'GET', '/sesan/v1/form-token' ) );
+		$this->assertSame( 200, $res->get_status() );
+		$this->assertArrayHasKey( 'token', $res->get_data() );
+		$this->assertSame( 'no-store', $res->get_headers()['Cache-Control'] );
+	}
+}
