@@ -68,7 +68,7 @@ class Sesan_Test_Privacy extends WP_UnitTestCase {
 
 	public function test_policy_text_covers_required_points() {
 		$text = Sesan_Privacy::policy_text();
-		foreach ( array( 'email address', 'tracking', 'unsubscribe', '7 days', 'hash', 'one hour', 'Turnstile', 'Cloudflare', 'mail service' ) as $needle ) {
+		foreach ( array( 'email address', 'tracking', 'unsubscribe', '7 days', 'keyed hash', 'IP address for up to one hour', 'email address for up to 24 hours', 'Turnstile', 'Cloudflare', 'mail service' ) as $needle ) {
 			$this->assertStringContainsString( $needle, $text );
 		}
 		$this->assertSame( $text, wp_kses_post( $text ) );

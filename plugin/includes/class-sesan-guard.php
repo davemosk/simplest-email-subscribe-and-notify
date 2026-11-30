@@ -64,13 +64,15 @@ class Sesan_Guard {
 	 * Count a hit in a fixed window; false once the limit is exceeded.
 	 *
 	 * @param string $bucket Bucket name.
-	 * @param string $key    Raw key (IP or email); hashed before storage.
+	 * @param string $key    Raw key (IP or email); keyed-hashed before storage.
 	 * @param int    $limit  Max hits per window.
 	 * @param int    $window Window length in seconds.
 	 * @return bool
 	 */
 	public static function allow( string $bucket, string $key, int $limit, int $window ): bool {
-		$name  = 'sesan_rl_' . md5( "$bucket|$key" );
+		// Keyed so a leaked options table can't be brute-forced back to IPs or
+		// addresses. 9 + 64 characters keeps the timeout option name well under 172.
+		$name  = 'sesan_rl_' . hash_hmac( 'sha256', "$bucket|$key", wp_salt( 'nonce' ) );
 		$now   = time();
 		$state = get_transient( $name );
 		if ( ! is_array( $state ) || ! isset( $state['count'], $state['reset_at'] ) || $state['reset_at'] <= $now ) {
@@ -133,16 +135,23 @@ class Sesan_Guard {
 	 * @return bool
 	 */
 	public static function verify_turnstile( string $response, string $ip ): bool {
+		$secret = (string) Sesan_Settings::get( 'turnstile_secret_key' );
+		if ( '' === $response || '' === $secret ) {
+			return false;
+		}
+		$body = array(
+			'secret'   => $secret,
+			'response' => $response,
+		);
+		if ( '' !== $ip ) {
+			$body['remoteip'] = $ip;
+		}
 		$result = wp_remote_post(
 			// phpcs:ignore PluginCheck.CodeAnalysis.Offloading.OffloadedContent -- Optional Turnstile verification, disclosed in readme.txt.
 			'https://challenges.cloudflare.com/turnstile/v0/siteverify',
 			array(
 				'timeout' => 10,
-				'body'    => array(
-					'secret'   => Sesan_Settings::get( 'turnstile_secret_key' ),
-					'response' => $response,
-					'remoteip' => $ip,
-				),
+				'body'    => $body,
 			)
 		);
 		if ( is_wp_error( $result ) ) {

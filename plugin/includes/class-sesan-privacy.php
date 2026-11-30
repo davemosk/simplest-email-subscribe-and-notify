@@ -55,7 +55,7 @@ class Sesan_Privacy {
 			__( 'When you subscribe by email, we store your email address, your subscription status, and the times you signed up and confirmed. We use this only to send you notifications about new posts.', 'simplest-email-subscribe-and-notify' ),
 			__( 'We do no tracking. Emails contain no tracking pixels and links are not tracked.', 'simplest-email-subscribe-and-notify' ),
 			__( 'Your data is deleted when you unsubscribe. Signups that are never confirmed are deleted after 7 days.', 'simplest-email-subscribe-and-notify' ),
-			__( 'To limit abuse, the signup form stores a one-way hash of your IP address for up to one hour. The address itself is not stored.', 'simplest-email-subscribe-and-notify' ),
+			__( 'To limit abuse, signup and change-of-address requests store a keyed hash of your IP address for up to one hour, and of your email address for up to 24 hours. The addresses themselves are not stored.', 'simplest-email-subscribe-and-notify' ),
 			__( 'If Cloudflare Turnstile is enabled, the signup form loads a script from Cloudflare and sends your response to Cloudflare for verification.', 'simplest-email-subscribe-and-notify' ),
 			__( 'Email is sent through the mail service configured for this site.', 'simplest-email-subscribe-and-notify' ),
 		);

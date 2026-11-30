@@ -41,6 +41,17 @@ class Sesan_Test_Guard extends WP_UnitTestCase {
 		parent::tear_down();
 	}
 
+	/**
+	 * Expected transient name for a rate-limit bucket and key.
+	 *
+	 * @param string $bucket Bucket.
+	 * @param string $key    Key.
+	 * @return string
+	 */
+	private function rl_name( string $bucket, string $key ): string {
+		return 'sesan_rl_' . hash_hmac( 'sha256', "$bucket|$key", wp_salt( 'nonce' ) );
+	}
+
 	private function source( string $source ) {
 		update_option( Sesan_Settings::OPTION, array( 'ip_source' => $source ) );
 	}
@@ -86,8 +97,16 @@ class Sesan_Test_Guard extends WP_UnitTestCase {
 		$this->assertFalse( Sesan_Guard::allow( 'signup', 'ip', 5, HOUR_IN_SECONDS ) );
 	}
 
+	public function test_allow_stores_keyed_hash_only() {
+		Sesan_Guard::allow( 'signup', '198.51.100.9', 5, HOUR_IN_SECONDS );
+		$name = $this->rl_name( 'signup', '198.51.100.9' );
+		$this->assertIsArray( get_transient( $name ) );
+		$this->assertFalse( get_transient( 'sesan_rl_' . md5( 'signup|198.51.100.9' ) ) );
+		$this->assertLessThanOrEqual( 172, strlen( '_transient_timeout_' . $name ) );
+	}
+
 	public function test_allow_window_is_fixed_from_first_hit() {
-		$name = 'sesan_rl_' . md5( 'w|k' );
+		$name = $this->rl_name( 'w', 'k' );
 		Sesan_Guard::allow( 'w', 'k', 5, 1000 );
 		$first = get_option( '_transient_timeout_' . $name );
 		// Simulate time passing by moving the stored expiry closer.
@@ -101,7 +120,7 @@ class Sesan_Test_Guard extends WP_UnitTestCase {
 	}
 
 	public function test_allow_expired_window_starts_fresh() {
-		$name = 'sesan_rl_' . md5( 'x|k' );
+		$name = $this->rl_name( 'x', 'k' );
 		set_transient(
 			$name,
 			array(
@@ -176,9 +195,34 @@ class Sesan_Test_Guard extends WP_UnitTestCase {
 		$this->assertSame( 'tok', $body['response'] );
 		$resp = '{"success":false}';
 		$this->assertFalse( Sesan_Guard::verify_turnstile( 'tok', '1.2.3.4' ) );
+		$resp = '{"success":true}';
+		$this->assertTrue( Sesan_Guard::verify_turnstile( 'tok', '' ) );
+		$this->assertArrayNotHasKey( 'remoteip', $body );
+	}
+
+	public function test_turnstile_empty_response_or_secret_makes_no_request() {
+		$requests = 0;
+		add_filter(
+			'pre_http_request',
+			function () use ( &$requests ) {
+				++$requests;
+				return array(
+					'response' => array( 'code' => 200, 'message' => 'OK' ),
+					'body'     => '{"success":true}',
+					'headers'  => array(),
+					'cookies'  => array(),
+				);
+			}
+		);
+		update_option( Sesan_Settings::OPTION, array( 'turnstile_secret_key' => 'sekrit' ) );
+		$this->assertFalse( Sesan_Guard::verify_turnstile( '', '1.2.3.4' ) );
+		update_option( Sesan_Settings::OPTION, array( 'turnstile_secret_key' => '' ) );
+		$this->assertFalse( Sesan_Guard::verify_turnstile( 'tok', '1.2.3.4' ) );
+		$this->assertSame( 0, $requests );
 	}
 
 	public function test_turnstile_network_error_fails() {
+		update_option( Sesan_Settings::OPTION, array( 'turnstile_secret_key' => 'sekrit' ) );
 		add_filter(
 			'pre_http_request',
 			function () {
