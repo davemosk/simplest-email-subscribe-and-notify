@@ -178,4 +178,78 @@ class Sesan_Test_Mailer extends WP_UnitTestCase {
 		$this->assertTrue( Sesan_Mailer::send_test( 'admin@example.com' ) );
 		$this->assertSame( 'admin@example.com', tests_retrieve_phpmailer_instance()->get_sent()->to[0][0] );
 	}
+
+	/**
+	 * Force the detected sendmail path.
+	 *
+	 * @param string $path Path to report.
+	 */
+	private function force_sendmail_path( string $path ): void {
+		add_filter(
+			'sesan_sendmail_path',
+			static function () use ( $path ) {
+				return $path;
+			}
+		);
+	}
+
+	public function test_switches_to_sendmail_when_mail_mode_and_path_usable() {
+		$this->force_sendmail_path( '/usr/sbin/sendmail -t -i' );
+		$mailer = new PHPMailer\PHPMailer\PHPMailer();
+		$mailer->Mailer = 'mail'; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- PHPMailer property.
+		Sesan_Mailer::maybe_use_sendmail( $mailer );
+		$this->assertSame( 'sendmail', $mailer->Mailer );
+		$this->assertSame( '/usr/sbin/sendmail -t -i', $mailer->Sendmail );
+	}
+
+	public function test_leaves_smtp_untouched() {
+		$this->force_sendmail_path( '/usr/sbin/sendmail -t -i' );
+		$mailer = new PHPMailer\PHPMailer\PHPMailer();
+		$mailer->Mailer = 'smtp'; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- PHPMailer property.
+		$before = $mailer->Sendmail;
+		Sesan_Mailer::maybe_use_sendmail( $mailer );
+		$this->assertSame( 'smtp', $mailer->Mailer );
+		$this->assertSame( $before, $mailer->Sendmail );
+	}
+
+	public function test_falls_back_when_no_sendmail_path() {
+		$this->force_sendmail_path( '' );
+		$mailer = new PHPMailer\PHPMailer\PHPMailer();
+		Sesan_Mailer::maybe_use_sendmail( $mailer );
+		$this->assertSame( 'mail', $mailer->Mailer );
+	}
+
+	public function test_filter_can_disable() {
+		$this->force_sendmail_path( '/usr/sbin/sendmail -t -i' );
+		add_filter( 'sesan_use_sendmail', '__return_false' );
+		$mailer = new PHPMailer\PHPMailer\PHPMailer();
+		Sesan_Mailer::maybe_use_sendmail( $mailer );
+		$this->assertSame( 'mail', $mailer->Mailer );
+	}
+
+	public function test_detect_sendmail_path_checks_environment() {
+		$this->assertSame( '/usr/sbin/sendmail -t -i', Sesan_Mailer::detect_sendmail_path( '/usr/sbin/sendmail -t -i', '' ) );
+		$this->assertSame( '', Sesan_Mailer::detect_sendmail_path( '', '' ) );
+		$this->assertSame( '', Sesan_Mailer::detect_sendmail_path( '/nonexistent/sendmail -t', '' ) );
+		$this->assertSame( '', Sesan_Mailer::detect_sendmail_path( '/usr/sbin/sendmail -t -i', 'exec, popen ,system' ) );
+		$this->assertSame( '/usr/sbin/sendmail -t -i', Sesan_Mailer::detect_sendmail_path( '/usr/sbin/sendmail -t -i', 'exec,popenx,system' ) );
+	}
+
+	public function test_list_unsubscribe_unencoded_in_default_mail_mode() {
+		$this->force_sendmail_path( '/usr/sbin/sendmail -t -i' );
+		$sub  = $this->sub();
+		$mail = $this->sent( $this->post(), $sub );
+		$raw  = $mail->get_sent()->header;
+		$this->assertStringContainsString( 'List-Unsubscribe: <http', $raw );
+		$this->assertSame( 1, preg_match( '/^List-Unsubscribe: .*$/m', $raw, $line ) );
+		$this->assertStringNotContainsString( '=?', $line[0] );
+	}
+
+	public function test_sendmail_switch_does_not_leak_to_other_mail() {
+		$this->force_sendmail_path( '/usr/sbin/sendmail -t -i' );
+		$this->sent( $this->post(), $this->sub() );
+		reset_phpmailer_instance();
+		wp_mail( 'x@example.com', 'Plain', 'Body' );
+		$this->assertSame( 'mail', tests_retrieve_phpmailer_instance()->Mailer );
+	}
 }

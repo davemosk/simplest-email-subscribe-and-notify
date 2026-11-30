@@ -169,6 +169,47 @@ class Sesan_Mailer {
 	}
 
 	/**
+	 * The usable sendmail command for the given settings, or ''.
+	 *
+	 * @param string $path     The sendmail_path ini value.
+	 * @param string $disabled The disable_functions ini value.
+	 * @return string
+	 */
+	public static function detect_sendmail_path( string $path, string $disabled ): string {
+		$path = trim( $path );
+		if ( '' === $path || ! function_exists( 'popen' ) ) {
+			return '';
+		}
+		if ( in_array( 'popen', array_map( 'trim', explode( ',', $disabled ) ), true ) ) {
+			return '';
+		}
+		$program = preg_split( '/\s+/', $path )[0];
+		return is_executable( $program ) ? $path : '';
+	}
+
+	/**
+	 * Send through sendmail_path instead of PHP mail(), which PHPMailer would
+	 * otherwise RFC 2047-encode List-Unsubscribe for. Changes nothing when a
+	 * plugin has already chosen SMTP or the environment can't do it.
+	 *
+	 * @param PHPMailer\PHPMailer\PHPMailer $phpmailer Mailer.
+	 */
+	public static function maybe_use_sendmail( PHPMailer\PHPMailer\PHPMailer $phpmailer ): void {
+		if ( 'mail' !== $phpmailer->Mailer || ! apply_filters( 'sesan_use_sendmail', true ) ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- PHPMailer property.
+			return;
+		}
+		$path = (string) apply_filters(
+			'sesan_sendmail_path',
+			self::detect_sendmail_path( (string) ini_get( 'sendmail_path' ), (string) ini_get( 'disable_functions' ) )
+		);
+		if ( '' === $path ) {
+			return;
+		}
+		$phpmailer->Mailer   = 'sendmail'; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- PHPMailer property.
+		$phpmailer->Sendmail = $path; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- PHPMailer property.
+	}
+
+	/**
 	 * Send via wp_mail with a plain-text alternative.
 	 *
 	 * @param string $to      Recipient.
@@ -179,6 +220,7 @@ class Sesan_Mailer {
 		$error   = '';
 		$init    = static function ( $phpmailer ) use ( $message ) {
 			$phpmailer->AltBody = $message['text']; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- PHPMailer property.
+			self::maybe_use_sendmail( $phpmailer );
 		};
 		$failed  = static function ( $wp_error ) use ( &$error ) {
 			$error = $wp_error->get_error_message();
