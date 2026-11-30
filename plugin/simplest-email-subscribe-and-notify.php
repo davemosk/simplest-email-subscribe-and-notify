@@ -32,6 +32,7 @@ require_once SESAN_DIR . 'includes/class-sesan-mailer.php';
 require_once SESAN_DIR . 'includes/class-sesan-signup.php';
 require_once SESAN_DIR . 'includes/class-sesan-pages.php';
 require_once SESAN_DIR . 'includes/class-sesan-queue.php';
+require_once SESAN_DIR . 'includes/class-sesan-trigger.php';
 require_once SESAN_DIR . 'includes/class-sesan-plugin.php';
 
 register_activation_hook( SESAN_FILE, array( 'Sesan_Install', 'activate' ) );
