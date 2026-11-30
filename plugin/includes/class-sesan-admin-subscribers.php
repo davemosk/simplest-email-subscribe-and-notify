@@ -242,8 +242,8 @@ class Sesan_Admin_Subscribers {
 	}
 
 	/**
-	 * Handle the edit screen form. Saves straight away: no confirmation
-	 * email and no alert, like the admin's other changes.
+	 * Handle the edit screen form. Applies the changes at once: no
+	 * confirmation email and no alert, like the admin's other changes.
 	 *
 	 * @return void
 	 */
@@ -534,7 +534,7 @@ class Sesan_Admin_Subscribers {
 		echo '<style>.sesan-edit form label{display:block;font-weight:600}.sesan-edit form input[type=text],.sesan-edit form input[type=email]{width:25em;max-width:100%}</style>';
 		echo '<p>' . esc_html__( 'Status:', 'simplest-email-subscribe-and-notify' ) . ' <strong>' . esc_html( self::status_label( $sub ) ) . '</strong> &middot; '
 			. esc_html__( 'Subscribed:', 'simplest-email-subscribe-and-notify' ) . ' ' . esc_html( self::subscribed_at( $sub ) ) . '</p>';
-		echo '<p>' . esc_html__( 'Changes save straight away. Changing the address sends no confirmation email and stops links in earlier emails from working.', 'simplest-email-subscribe-and-notify' ) . '</p>';
+		echo '<p>' . esc_html__( 'Saved changes apply at once: no confirmation email is sent, even for a new address. Changing the address stops links in earlier emails from working.', 'simplest-email-subscribe-and-notify' ) . '</p>';
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 		echo '<input type="hidden" name="action" value="sesan_edit_subscriber" /><input type="hidden" name="id" value="' . esc_attr( (string) $id ) . '" />';
 		wp_nonce_field( 'sesan_edit_subscriber_' . $id );
