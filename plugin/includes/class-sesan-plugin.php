@@ -30,6 +30,7 @@ class Sesan_Plugin {
 		Sesan_Queue::register();
 		Sesan_Trigger::register();
 		Sesan_Admin_Settings::register();
+		Sesan_Admin_Subscribers::register();
 		// Later tasks register their hooks here.
 	}
 }
