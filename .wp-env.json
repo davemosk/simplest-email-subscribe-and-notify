@@ -10,5 +10,8 @@
 	},
 	"config": {
 		"WP_DEBUG": true
+	},
+	"lifecycleScripts": {
+		"afterStart": "wp-env run cli wp plugin activate simplest-email-subscribe-and-notify && wp-env run tests-cli wp plugin activate simplest-email-subscribe-and-notify"
 	}
 }
