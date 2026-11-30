@@ -27,6 +27,71 @@ class Sesan_Mailer {
 	}
 
 	/**
+	 * Split plain text into trimmed paragraphs. Blank lines separate
+	 * paragraphs; single line breaks are kept inside one.
+	 *
+	 * @param string $text Plain text.
+	 * @return string[]
+	 */
+	private static function paragraphs( string $text ): array {
+		$out = array();
+		foreach ( preg_split( '/\n[ \t\x{00A0}]*\n/u', str_replace( array( "\r\n", "\r" ), "\n", $text ) ) as $chunk ) {
+			$lines = array();
+			foreach ( explode( "\n", $chunk ) as $line ) {
+				$line = trim( preg_replace( '/[ \t\x{00A0}]+/u', ' ', $line ) );
+				if ( '' !== $line ) {
+					$lines[] = $line;
+				}
+			}
+			if ( $lines ) {
+				$out[] = implode( "\n", $lines );
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Turn post content into plain paragraphs: block ends become paragraph
+	 * breaks, <br> and list items become line breaks, everything else goes.
+	 *
+	 * @param string $content Post content.
+	 * @return string[]
+	 */
+	private static function content_paragraphs( string $content ): array {
+		$content = strip_shortcodes( $content );
+		if ( ! has_blocks( $content ) ) {
+			$content = wpautop( $content );
+		}
+		// Source whitespace means nothing in HTML; only tags make breaks.
+		$content = preg_replace( '/\s+/u', ' ', $content );
+		$content = preg_replace( '#<br\s*/?>|</li>|</tr>#i', "\n", $content );
+		$content = preg_replace( '#</(p|h[1-6]|ul|ol|blockquote|div|figure|figcaption|pre|table|section|header|footer|details|summary)>|<hr[^>]*>#i', "\n\n", $content );
+		$content = preg_replace( '#</t[dh]>#i', ' ', $content );
+		$text    = html_entity_decode( wp_strip_all_tags( $content ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+		return self::paragraphs( $text );
+	}
+
+	/**
+	 * The post body paragraphs for the "Post body" setting. Falls back to
+	 * the excerpt when there is no More block or no text in the content.
+	 *
+	 * @param WP_Post $post    Post.
+	 * @param string  $excerpt Plain-text excerpt.
+	 * @return string[]
+	 */
+	public static function body_paragraphs( WP_Post $post, string $excerpt ): array {
+		$mode    = (string) Sesan_Settings::get( 'post_body' );
+		$content = (string) $post->post_content;
+		$body    = array();
+		if ( 'full' === $mode ) {
+			$body = self::content_paragraphs( $content );
+		} elseif ( 'more' === $mode && preg_match( '/<!--more(.*?)?-->/', $content ) ) {
+			$body = self::content_paragraphs( get_extended( $content )['main'] );
+		}
+		return $body ? $body : self::paragraphs( $excerpt );
+	}
+
+	/**
 	 * Raw placeholder values for a post and subscriber.
 	 *
 	 * @param WP_Post $post Post.
@@ -127,10 +192,11 @@ class Sesan_Mailer {
 	/**
 	 * Render a notification from prepared placeholder values.
 	 *
-	 * @param array $vars Placeholder values.
+	 * @param array    $vars Placeholder values.
+	 * @param string[] $body Post body paragraphs (plain text).
 	 * @return array
 	 */
-	private static function render_vars( array $vars ): array {
+	private static function render_vars( array $vars, array $body ): array {
 		$intro   = (string) Sesan_Settings::get( 'intro' );
 		$label   = (string) Sesan_Settings::get( 'button_label' );
 		$signoff = (string) Sesan_Settings::get( 'signoff' );
@@ -139,12 +205,18 @@ class Sesan_Mailer {
 
 		$greeting = self::render_greeting( (string) Sesan_Settings::get( 'greeting' ), $vars['first_name'] ?? '' );
 
+		$body_html = '';
+		foreach ( array_values( $body ) as $i => $para ) {
+			$margin     = count( $body ) - 1 === $i ? '24px' : '16px';
+			$body_html .= '<p style="margin:0 0 ' . $margin . ';">' . nl2br( esc_html( $para ) ) . "</p>\n";
+		}
+
 		$html = self::template(
 			array(
 				'greeting_html'       => esc_html( $greeting ),
 				'intro_html'          => self::fill( $intro, $vars, 'html' ),
 				'post_title_html'     => esc_html( $vars['post_title'] ),
-				'excerpt_html'        => esc_html( $vars['post_excerpt'] ),
+				'body_html'           => $body_html,
 				'button_url'          => $vars['post_url'],
 				'button_label_html'   => self::fill( $label, $vars, 'html' ),
 				'signoff_html'        => self::fill( trim( $signoff ), $vars, 'html' ),
@@ -160,7 +232,7 @@ class Sesan_Mailer {
 			$greeting,
 			self::fill( $intro, $vars, 'text' ),
 			$vars['post_title'],
-			$vars['post_excerpt'],
+			implode( "\n\n", $body ),
 			self::fill( $label, $vars, 'text' ) . ': ' . $vars['post_url'],
 			self::fill( trim( $signoff ), $vars, 'text' ),
 			self::fill( $footer, $vars, 'text' ),
@@ -190,7 +262,8 @@ class Sesan_Mailer {
 	 * @return array subject, html, text, headers.
 	 */
 	public static function render_notification( WP_Post $post, object $sub ): array {
-		return self::render_vars( self::placeholders( $post, $sub ) );
+		$vars = self::placeholders( $post, $sub );
+		return self::render_vars( $vars, self::body_paragraphs( $post, $vars['post_excerpt'] ) );
 	}
 
 	/**
@@ -340,7 +413,7 @@ class Sesan_Mailer {
 				'greeting_html'       => esc_html( $greeting ),
 				'intro_html'          => esc_html( $intro ),
 				'post_title_html'     => '',
-				'excerpt_html'        => '',
+				'body_html'           => '',
 				'button_url'          => $link,
 				'button_label_html'   => esc_html( $label ),
 				'footer_html'         => '',
@@ -458,7 +531,7 @@ class Sesan_Mailer {
 				'greeting_html'       => esc_html( $greeting ),
 				'intro_html'          => esc_html( $intro ),
 				'post_title_html'     => '',
-				'excerpt_html'        => '',
+				'body_html'           => '',
 				'button_url'          => $manage,
 				'button_label_html'   => esc_html( $label ),
 				'footer_html'         => '',
@@ -650,6 +723,6 @@ class Sesan_Mailer {
 		$vars['manage_url']      = '#';
 		$vars['unsubscribe_url'] = '#';
 
-		return true === self::deliver( $to, self::render_vars( $vars ) );
+		return true === self::deliver( $to, self::render_vars( $vars, self::body_paragraphs( $post, $vars['post_excerpt'] ) ) );
 	}
 }

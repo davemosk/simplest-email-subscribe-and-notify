@@ -4,7 +4,7 @@ Tags: subscribe, email, notification, newsletter, new post
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 0.7.0
+Stable tag: 0.8.0
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -119,6 +119,10 @@ Yes. Under Settings > Subscribe and Notify, edit "Greeting". The default is `Hi 
 Only if you enable Cloudflare Turnstile. See "External service" above.
 
 == Changelog ==
+
+= 0.8.0 =
+* New: choose how much of the post goes in notification emails (Settings > Subscribe and Notify > Email > Post body): the excerpt (default, as before), everything up to the "More" block, or the entire post. Longer text is sent as plain paragraphs, without formatting, links or images. A post with no "More" block sends its excerpt.
+* Change: on the settings page, Subject now comes before Greeting.
 
 = 0.7.0 =
 * New: optional signoff (Settings > Subscribe and Notify > Email > Signoff), shown below the button in post notification emails, for example "Ngā mihi" with your name on the next line. Empty by default.

@@ -172,6 +172,18 @@ class Sesan_Test_Admin_Settings extends WP_UnitTestCase {
 		$this->assertLessThan( strpos( $html, 'id="sesan_greeting"' ), strpos( $html, 'id="sesan_subject"' ) );
 	}
 
+	public function test_post_body_radios_between_intro_and_button_label() {
+		update_option( Sesan_Settings::OPTION, array( 'post_body' => 'more' ) );
+		$html = $this->render();
+		foreach ( array( 'excerpt', 'more', 'full' ) as $v ) {
+			$this->assertStringContainsString( 'type="radio" name="sesan_settings[post_body]" value="' . $v . '"', $html );
+		}
+		$this->assertMatchesRegularExpression( '/value="more" checked/', $html );
+		$pos = strpos( $html, 'name="sesan_settings[post_body]"' );
+		$this->assertGreaterThan( strpos( $html, 'id="sesan_intro"' ), $pos );
+		$this->assertLessThan( strpos( $html, 'id="sesan_button_label"' ), $pos );
+	}
+
 	public function test_settings_page_renders_signoff_textarea() {
 		$html = $this->render();
 		$this->assertMatchesRegularExpression( '/<textarea id="sesan_signoff" name="sesan_settings\[signoff\]"[^>]*><\/textarea>/', $html );

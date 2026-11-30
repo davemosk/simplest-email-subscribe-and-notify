@@ -37,6 +37,7 @@ class Sesan_Settings {
 			'subject'              => __( 'New post on {site_name}: {post_title}', 'simplest-email-subscribe-and-notify' ),
 			/* translators: Default email intro. Keep {site_name} exactly as it is. */
 			'intro'                => __( 'A new post has been published on {site_name}.', 'simplest-email-subscribe-and-notify' ),
+			'post_body'            => 'excerpt',
 			'button_label'         => __( 'Read the post', 'simplest-email-subscribe-and-notify' ),
 			'signoff'              => '',
 			/* translators: Default email footer. Keep {site_name} exactly as it is. */
@@ -79,6 +80,9 @@ class Sesan_Settings {
 
 		if ( isset( $input['batch_size'] ) ) {
 			$out['batch_size'] = max( 1, min( 500, (int) $input['batch_size'] ) );
+		}
+		if ( isset( $input['post_body'] ) && in_array( $input['post_body'], array( 'excerpt', 'more', 'full' ), true ) ) {
+			$out['post_body'] = $input['post_body'];
 		}
 		if ( isset( $input['ip_source'] ) && in_array( $input['ip_source'], array( 'auto', 'direct', 'cloudflare', 'proxy' ), true ) ) {
 			$out['ip_source'] = $input['ip_source'];

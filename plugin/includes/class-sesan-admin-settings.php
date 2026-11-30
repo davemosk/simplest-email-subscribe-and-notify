@@ -120,6 +120,9 @@ class Sesan_Admin_Settings {
 					'label_for' => 'sesan_' . $key,
 				)
 			);
+			if ( 'intro' === $key ) {
+				add_settings_field( 'post_body', __( 'Post body', 'simplest-email-subscribe-and-notify' ), array( __CLASS__, 'field_post_body' ), self::SLUG, 'sesan_email' );
+			}
 		}
 
 		add_settings_field( 'ask_first_name', __( 'Signup form', 'simplest-email-subscribe-and-notify' ), array( __CLASS__, 'field_ask_first_name' ), self::SLUG, 'sesan_email' );
@@ -334,6 +337,31 @@ class Sesan_Admin_Settings {
 		if ( 'greeting' === $key ) {
 			echo '<p class="description">' . esc_html__( 'Use {first_name}. If a subscriber has no first name, it is left out: "Kia ora {first_name}" becomes "Kia ora".', 'simplest-email-subscribe-and-notify' ) . '</p>';
 		}
+	}
+
+	/**
+	 * How much of the post goes in the email.
+	 *
+	 * @return void
+	 */
+	public static function field_post_body(): void {
+		$current = (string) Sesan_Settings::get( 'post_body' );
+		$options = array(
+			'excerpt' => __( 'Excerpt', 'simplest-email-subscribe-and-notify' ),
+			'more'    => __( 'Everything up to the "More" block (the excerpt if the post has none)', 'simplest-email-subscribe-and-notify' ),
+			'full'    => __( 'Entire post', 'simplest-email-subscribe-and-notify' ),
+		);
+		echo '<fieldset>';
+		foreach ( $options as $value => $label ) {
+			printf(
+				'<label><input type="radio" name="%1$s[post_body]" value="%2$s"%3$s /> %4$s</label><br />',
+				esc_attr( Sesan_Settings::OPTION ),
+				esc_attr( $value ),
+				checked( $current, $value, false ),
+				esc_html( $label )
+			);
+		}
+		echo '</fieldset><p class="description">' . esc_html__( 'Shown between the intro and the button, as plain paragraphs: formatting, links and images are left out.', 'simplest-email-subscribe-and-notify' ) . '</p>';
 	}
 
 	/**

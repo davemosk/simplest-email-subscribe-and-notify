@@ -366,6 +366,107 @@ class Sesan_Test_Mailer extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( '&amp;hellip;', $r['html'] );
 	}
 
+	/**
+	 * Block-editor content with a More block in the middle.
+	 *
+	 * @return string
+	 */
+	private function block_content(): string {
+		return "<!-- wp:heading -->\n<h2 class=\"wp-block-heading\">Big &amp; bold</h2>\n<!-- /wp:heading -->\n\n"
+			. "<!-- wp:paragraph -->\n<p>First <strong>para</strong> with a\n<a href=\"https://example.com\">link</a>.<br>\nSecond line.</p>\n<!-- /wp:paragraph -->\n\n"
+			. "<!-- wp:image -->\n<figure class=\"wp-block-image\"><img src=\"https://example.com/a.jpg\" alt=\"pic\"/></figure>\n<!-- /wp:image -->\n\n"
+			. "<!-- wp:list -->\n<ul class=\"wp-block-list\"><!-- wp:list-item -->\n<li>One</li>\n<!-- /wp:list-item -->\n\n<!-- wp:list-item -->\n<li>Two</li>\n<!-- /wp:list-item --></ul>\n<!-- /wp:list -->\n\n"
+			. "<!-- wp:more -->\n<!--more-->\n<!-- /wp:more -->\n\n"
+			. "<!-- wp:paragraph -->\n<p>After the fold.</p>\n<!-- /wp:paragraph -->\n\n"
+			. "<!-- wp:html -->\n<style>.x{color:red}</style><script>alert(1)</script>\n<!-- /wp:html -->\n\n"
+			. "<!-- wp:paragraph -->\n<p>[gallery ids=\"1\"]The end&nbsp;&nbsp;here.</p>\n<!-- /wp:paragraph -->";
+	}
+
+	public function test_post_body_defaults_to_excerpt() {
+		$this->assertSame( 'excerpt', Sesan_Settings::get( 'post_body' ) );
+		$post = $this->post(
+			array(
+				'post_excerpt' => 'Hand-written excerpt.',
+				'post_content' => $this->block_content(),
+			)
+		);
+		$r    = Sesan_Mailer::render_notification( $post, $this->sub() );
+		$this->assertStringContainsString( 'Hand-written excerpt.', $r['html'] );
+		$this->assertStringNotContainsString( 'Big &amp; bold', $r['html'] );
+	}
+
+	public function test_post_body_up_to_more_as_plain_paragraphs() {
+		update_option( Sesan_Settings::OPTION, array( 'post_body' => 'more' ) );
+		$post = $this->post(
+			array(
+				'post_excerpt' => 'Hand-written excerpt.',
+				'post_content' => $this->block_content(),
+			)
+		);
+		$r    = Sesan_Mailer::render_notification( $post, $this->sub() );
+		$this->assertStringNotContainsString( 'Hand-written excerpt.', $r['html'] );
+		$this->assertStringContainsString( '>Big &amp; bold</p>', $r['html'] );
+		$this->assertStringContainsString( '>First para with a link.<br />' . "\n" . 'Second line.</p>', $r['html'] );
+		$this->assertStringContainsString( ">One<br />\nTwo</p>", $r['html'] );
+		$this->assertStringNotContainsString( '<strong>', $r['html'] );
+		$this->assertStringNotContainsString( 'example.com', $r['html'] );
+		$this->assertStringNotContainsString( 'After the fold', $r['html'] );
+		$this->assertStringContainsString( "Big & bold\n\nFirst para with a link.\nSecond line.\n\nOne\nTwo\n\nRead the post: ", $r['text'] );
+	}
+
+	public function test_post_body_up_to_more_falls_back_to_excerpt() {
+		update_option( Sesan_Settings::OPTION, array( 'post_body' => 'more' ) );
+		$post = $this->post(
+			array(
+				'post_excerpt' => 'Hand-written excerpt.',
+				'post_content' => '<!-- wp:paragraph --><p>No fold here.</p><!-- /wp:paragraph -->',
+			)
+		);
+		$r    = Sesan_Mailer::render_notification( $post, $this->sub() );
+		$this->assertStringContainsString( 'Hand-written excerpt.', $r['html'] );
+		$this->assertStringNotContainsString( 'No fold here.', $r['html'] );
+	}
+
+	public function test_post_body_entire_post() {
+		update_option( Sesan_Settings::OPTION, array( 'post_body' => 'full' ) );
+		$post = $this->post( array( 'post_content' => $this->block_content() ) );
+		$r    = Sesan_Mailer::render_notification( $post, $this->sub() );
+		$this->assertStringContainsString( '>Big &amp; bold</p>', $r['html'] );
+		$this->assertStringContainsString( '>After the fold.</p>', $r['html'] );
+		$this->assertStringContainsString( '>The end here.</p>', $r['html'] );
+		$this->assertStringNotContainsString( 'gallery', $r['html'] );
+		$this->assertStringNotContainsString( 'alert(1)', $r['html'] );
+		$this->assertStringNotContainsString( 'color:red', $r['html'] );
+		$this->assertStringNotContainsString( 'alert(1)', $r['text'] );
+		$this->assertStringContainsString( "After the fold.\n\nThe end here.\n\nRead the post: ", $r['text'] );
+	}
+
+	public function test_post_body_classic_editor_paragraphs() {
+		update_option( Sesan_Settings::OPTION, array( 'post_body' => 'full' ) );
+		$post = $this->post( array( 'post_content' => "Para one\nline two.\n\nPara two.\n<!--more-->\nPara three." ) );
+		$r    = Sesan_Mailer::render_notification( $post, $this->sub() );
+		$this->assertStringContainsString( ">Para one<br />\nline two.</p>", $r['html'] );
+		$this->assertStringContainsString( '>Para two.</p>', $r['html'] );
+		$this->assertStringContainsString( '>Para three.</p>', $r['html'] );
+
+		update_option( Sesan_Settings::OPTION, array( 'post_body' => 'more' ) );
+		$r = Sesan_Mailer::render_notification( $post, $this->sub() );
+		$this->assertStringContainsString( '>Para two.</p>', $r['html'] );
+		$this->assertStringNotContainsString( 'Para three', $r['html'] );
+	}
+
+	public function test_post_body_empty_content_falls_back_to_excerpt() {
+		update_option( Sesan_Settings::OPTION, array( 'post_body' => 'full' ) );
+		$post = $this->post(
+			array(
+				'post_excerpt' => 'Only an excerpt.',
+				'post_content' => '<!-- wp:image --><figure><img src="a.jpg" alt=""/></figure><!-- /wp:image -->',
+			)
+		);
+		$r    = Sesan_Mailer::render_notification( $post, $this->sub() );
+		$this->assertStringContainsString( 'Only an excerpt.', $r['html'] );
+	}
+
 	public function test_list_unsubscribe_unencoded_in_default_mail_mode() {
 		$this->force_sendmail_path( '/usr/sbin/sendmail -t -i' );
 		$sub  = $this->sub();
