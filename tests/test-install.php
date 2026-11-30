@@ -59,6 +59,24 @@ class Sesan_Test_Install extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Re-running the install on an up-to-date schema must not alter our tables.
+	 */
+	public function test_install_on_current_schema_issues_no_alter() {
+		Sesan_Install::install_site();
+		$alters = array();
+		$spy    = function ( $sql ) use ( &$alters ) {
+			if ( preg_match( '/^\s*ALTER\s+TABLE/i', $sql ) && false !== strpos( $sql, 'sesan_' ) ) {
+				$alters[] = $sql;
+			}
+			return $sql;
+		};
+		add_filter( 'query', $spy );
+		Sesan_Install::install_site();
+		remove_filter( 'query', $spy );
+		$this->assertSame( array(), $alters );
+	}
+
+	/**
 	 * Column names of the queue table.
 	 *
 	 * @return string[]

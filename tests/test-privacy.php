@@ -68,10 +68,44 @@ class Sesan_Test_Privacy extends WP_UnitTestCase {
 
 	public function test_policy_text_covers_required_points() {
 		$text = Sesan_Privacy::policy_text();
-		foreach ( array( 'email address', 'tracking', 'unsubscribe', '7 days', 'keyed hash', 'IP address for up to one hour', 'email address for up to 24 hours', 'Turnstile', 'Cloudflare', 'mail service' ) as $needle ) {
+		foreach ( array( 'email address', 'tracking', 'unsubscribe', '7 days', 'keyed hash', 'IP address for up to one hour', 'email address for up to 24 hours', 'change-of-address requests per subscriber for 24 hours', 'held until the confirmation email is sent', 'Turnstile', 'Cloudflare', 'mail service' ) as $needle ) {
 			$this->assertStringContainsString( $needle, $text );
 		}
+		$this->assertStringNotContainsString( 'signup and change-of-address requests store', $text );
 		$this->assertSame( $text, wp_kses_post( $text ) );
+	}
+
+	public function test_exporter_includes_pending_change_for_subscriber_and_new_address() {
+		$sub = Sesan_Subscribers::create( 'old@example.com', 'active' );
+		Sesan_Mailer::schedule_change_confirmation( $sub, 'new@example.com' );
+
+		$items = Sesan_Privacy::export( 'old@example.com' )['data'];
+		$this->assertContains( 'sesan-pending-change-' . $sub->id, wp_list_pluck( $items, 'item_id' ) );
+
+		$items = Sesan_Privacy::export( 'NEW@example.com' )['data'];
+		$this->assertCount( 1, $items );
+		$this->assertSame( 'sesan-pending-change-' . $sub->id, $items[0]['item_id'] );
+		$map = wp_list_pluck( $items[0]['data'], 'value', 'name' );
+		$this->assertSame( 'new@example.com', $map['Requested new email'] );
+	}
+
+	public function test_eraser_unschedules_pending_change_by_new_address() {
+		$sub = Sesan_Subscribers::create( 'old@example.com', 'active' );
+		Sesan_Mailer::schedule_change_confirmation( $sub, 'new@example.com' );
+		$result = Sesan_Privacy::erase( 'new@example.com' );
+		$this->assertTrue( $result['items_removed'] );
+		$this->assertFalse( wp_next_scheduled( 'sesan_send_change_confirmation', array( (int) $sub->id, 'new@example.com' ) ) );
+		$this->assertNotNull( Sesan_Subscribers::find( $sub->id ), 'The existing subscription belongs to someone else and stays.' );
+	}
+
+	public function test_deleting_subscriber_unschedules_pending_events() {
+		Sesan_Plugin::boot();
+		$sub = Sesan_Subscribers::create( 'old@example.com', 'pending' );
+		Sesan_Mailer::schedule_confirmation( $sub );
+		Sesan_Mailer::schedule_change_confirmation( $sub, 'new@example.com' );
+		Sesan_Subscribers::delete( (int) $sub->id );
+		$this->assertFalse( wp_next_scheduled( 'sesan_send_confirmation', array( (int) $sub->id ) ) );
+		$this->assertFalse( wp_next_scheduled( 'sesan_send_change_confirmation', array( (int) $sub->id, 'new@example.com' ) ) );
 	}
 
 	public function test_daily_cleanup_purges() {

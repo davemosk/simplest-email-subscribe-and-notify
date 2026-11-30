@@ -55,7 +55,8 @@ class Sesan_Privacy {
 			__( 'When you subscribe by email, we store your email address, your subscription status, and the times you signed up and confirmed. We use this only to send you notifications about new posts.', 'simplest-email-subscribe-and-notify' ),
 			__( 'We do no tracking. Emails contain no tracking pixels and links are not tracked.', 'simplest-email-subscribe-and-notify' ),
 			__( 'Your data is deleted when you unsubscribe. Signups that are never confirmed are deleted after 7 days.', 'simplest-email-subscribe-and-notify' ),
-			__( 'To limit abuse, signup and change-of-address requests store a keyed hash of your IP address for up to one hour, and of your email address for up to 24 hours. The addresses themselves are not stored.', 'simplest-email-subscribe-and-notify' ),
+			__( 'To limit abuse, signup requests store a keyed hash of your IP address for up to one hour, and of your email address for up to 24 hours. The addresses themselves are not stored in these records. We also count change-of-address requests per subscriber for 24 hours.', 'simplest-email-subscribe-and-notify' ),
+			__( 'If you ask to change your address, the new address is held until the confirmation email is sent, normally within a minute.', 'simplest-email-subscribe-and-notify' ),
 			__( 'If Cloudflare Turnstile is enabled, the signup form loads a script from Cloudflare and sends your response to Cloudflare for verification.', 'simplest-email-subscribe-and-notify' ),
 			__( 'Email is sent through the mail service configured for this site.', 'simplest-email-subscribe-and-notify' ),
 		);
@@ -124,6 +125,28 @@ class Sesan_Privacy {
 				),
 			);
 		}
+		$wanted = Sesan_Subscribers::normalize_email( (string) $email );
+		foreach ( Sesan_Mailer::pending_change_events() as $event ) {
+			$is_owner = $row && $event['sub_id'] === (int) $row->id;
+			if ( ! $is_owner && ( '' === $wanted || Sesan_Subscribers::normalize_email( $event['email'] ) !== $wanted ) ) {
+				continue;
+			}
+			$data[] = array(
+				'group_id'    => 'sesan-subscription',
+				'group_label' => __( 'Email subscription', 'simplest-email-subscribe-and-notify' ),
+				'item_id'     => 'sesan-pending-change-' . $event['sub_id'],
+				'data'        => array(
+					array(
+						'name'  => __( 'Requested new email', 'simplest-email-subscribe-and-notify' ),
+						'value' => $event['email'],
+					),
+					array(
+						'name'  => __( 'Requested', 'simplest-email-subscribe-and-notify' ),
+						'value' => gmdate( 'Y-m-d H:i:s', $event['timestamp'] ),
+					),
+				),
+			);
+		}
 		return array(
 			'data' => $data,
 			'done' => true,
@@ -138,8 +161,9 @@ class Sesan_Privacy {
 	 */
 	public static function erase( $email ): array {
 		$row     = Sesan_Subscribers::find_by_email( (string) $email );
-		$removed = false;
+		$removed = Sesan_Mailer::unschedule_changes_to( (string) $email ) > 0;
 		if ( $row ) {
+			Sesan_Mailer::unschedule_for_subscriber( (int) $row->id );
 			Sesan_Subscribers::delete( (int) $row->id );
 			$removed = true;
 		}

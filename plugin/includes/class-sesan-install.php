@@ -123,7 +123,7 @@ class Sesan_Install {
 
 		dbDelta(
 			"CREATE TABLE {$subs} (
-  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   email VARCHAR(254) NOT NULL,
   status VARCHAR(10) NOT NULL,
   secret CHAR(64) NOT NULL,
@@ -136,11 +136,11 @@ class Sesan_Install {
 
 		dbDelta(
 			"CREATE TABLE {$queue} (
-  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  post_id BIGINT UNSIGNED NOT NULL,
-  subscriber_id BIGINT UNSIGNED NOT NULL,
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  post_id bigint(20) unsigned NOT NULL,
+  subscriber_id bigint(20) unsigned NOT NULL,
   status VARCHAR(10) NOT NULL,
-  attempts TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  attempts tinyint(3) unsigned NOT NULL DEFAULT 0,
   last_error TEXT NULL,
   created_at DATETIME NOT NULL,
   sent_at DATETIME NULL,

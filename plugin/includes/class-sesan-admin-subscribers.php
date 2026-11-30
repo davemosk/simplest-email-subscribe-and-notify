@@ -197,7 +197,7 @@ class Sesan_Admin_Subscribers {
 		$count = isset( $_GET['count'] ) ? absint( $_GET['count'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$map   = array(
 			'added'         => array( 'success', __( 'Subscriber added.', 'simplest-email-subscribe-and-notify' ) ),
-			'invited'       => array( 'success', __( 'Confirmation email sent. The subscriber is pending until they confirm.', 'simplest-email-subscribe-and-notify' ) ),
+			'invited'       => array( 'success', __( 'Subscriber added. A confirmation email will be sent shortly; they stay pending until they confirm.', 'simplest-email-subscribe-and-notify' ) ),
 			'invite_failed' => array( 'warning', __( 'Subscriber added, but the confirmation email could not be scheduled.', 'simplest-email-subscribe-and-notify' ) ),
 			'exists'        => array( 'warning', __( 'That address is already subscribed or pending. Nothing was changed.', 'simplest-email-subscribe-and-notify' ) ),
 			'invalid'       => array( 'error', __( 'That is not a valid email address.', 'simplest-email-subscribe-and-notify' ) ),

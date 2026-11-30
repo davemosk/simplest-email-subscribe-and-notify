@@ -377,6 +377,67 @@ class Sesan_Mailer {
 	}
 
 	/**
+	 * Change-of-address confirmations still waiting in the cron queue.
+	 *
+	 * @return array[] Each item: timestamp (int), sub_id (int), email (string).
+	 */
+	public static function pending_change_events(): array {
+		$found = array();
+		$crons = _get_cron_array();
+		foreach ( is_array( $crons ) ? $crons : array() as $timestamp => $hooks ) {
+			if ( empty( $hooks['sesan_send_change_confirmation'] ) ) {
+				continue;
+			}
+			foreach ( $hooks['sesan_send_change_confirmation'] as $event ) {
+				$args    = isset( $event['args'] ) ? array_values( (array) $event['args'] ) : array();
+				$found[] = array(
+					'timestamp' => (int) $timestamp,
+					'sub_id'    => isset( $args[0] ) ? (int) $args[0] : 0,
+					'email'     => isset( $args[1] ) ? (string) $args[1] : '',
+				);
+			}
+		}
+		return $found;
+	}
+
+	/**
+	 * Drop a deleted subscriber's queued confirmation emails.
+	 *
+	 * @param int $sub_id Subscriber ID.
+	 * @return void
+	 */
+	public static function unschedule_for_subscriber( $sub_id ): void {
+		$sub_id = (int) $sub_id;
+		wp_clear_scheduled_hook( 'sesan_send_confirmation', array( $sub_id ) );
+		foreach ( self::pending_change_events() as $event ) {
+			if ( $event['sub_id'] === $sub_id ) {
+				wp_unschedule_event( $event['timestamp'], 'sesan_send_change_confirmation', array( $event['sub_id'], $event['email'] ) );
+			}
+		}
+	}
+
+	/**
+	 * Drop queued change-of-address confirmations addressed to an email.
+	 *
+	 * @param string $email Requested new address.
+	 * @return int Number of events removed.
+	 */
+	public static function unschedule_changes_to( string $email ): int {
+		$email   = Sesan_Subscribers::normalize_email( $email );
+		$removed = 0;
+		if ( '' === $email ) {
+			return 0;
+		}
+		foreach ( self::pending_change_events() as $event ) {
+			if ( Sesan_Subscribers::normalize_email( $event['email'] ) === $email
+				&& wp_unschedule_event( $event['timestamp'], 'sesan_send_change_confirmation', array( $event['sub_id'], $event['email'] ) ) ) {
+				++$removed;
+			}
+		}
+		return $removed;
+	}
+
+	/**
 	 * Cron handler: send the signup confirmation if the subscriber is still pending.
 	 *
 	 * @param int $sub_id Subscriber ID.

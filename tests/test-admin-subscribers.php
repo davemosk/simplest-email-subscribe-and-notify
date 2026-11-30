@@ -114,6 +114,20 @@ class Sesan_Test_Admin_Subscribers extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The invited notice says the email is on its way, not that it was sent.
+	 */
+	public function test_invited_notice_says_scheduled() {
+		$this->be_admin();
+		set_current_screen( 'toplevel_page_sesan-subscribers' );
+		$_GET['sesan_notice'] = 'invited';
+		ob_start();
+		Sesan_Admin_Subscribers::render_page();
+		$html = (string) ob_get_clean();
+		$this->assertStringContainsString( 'Subscriber added. A confirmation email will be sent shortly; they stay pending until they confirm.', $html );
+		$this->assertStringNotContainsString( 'Confirmation email sent', $html );
+	}
+
+	/**
 	 * Existing pending address without "Already consented" is reported, untouched, unmailed.
 	 */
 	public function test_add_existing_reports_exists() {

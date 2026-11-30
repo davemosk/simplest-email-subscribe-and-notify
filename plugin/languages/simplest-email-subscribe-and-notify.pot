@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-11-30T03:32:38+00:00\n"
+"POT-Creation-Date: 2026-11-30T03:44:59+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: simplest-email-subscribe-and-notify\n"
@@ -44,7 +44,7 @@ msgid "Emails per batch"
 msgstr ""
 
 #: includes/class-sesan-admin-settings.php:100
-#: includes/class-sesan-privacy.php:109
+#: includes/class-sesan-privacy.php:110
 #: includes/class-sesan-subscribers-list-table.php:59
 msgid "Email"
 msgstr ""
@@ -156,7 +156,7 @@ msgid "Subscriber added."
 msgstr ""
 
 #: includes/class-sesan-admin-subscribers.php:200
-msgid "Confirmation email sent. The subscriber is pending until they confirm."
+msgid "Subscriber added. A confirmation email will be sent shortly; they stay pending until they confirm."
 msgstr ""
 
 #: includes/class-sesan-admin-subscribers.php:201
@@ -261,11 +261,11 @@ msgstr ""
 msgid "Confirm new address"
 msgstr ""
 
-#: includes/class-sesan-mailer.php:425
+#: includes/class-sesan-mailer.php:486
 msgid "Sample post title"
 msgstr ""
 
-#: includes/class-sesan-mailer.php:426
+#: includes/class-sesan-mailer.php:487
 msgid "This is a sample excerpt for your test email."
 msgstr ""
 
@@ -288,7 +288,7 @@ msgid "You're subscribed to %s."
 msgstr ""
 
 #: includes/class-sesan-pages.php:212
-#: includes/class-sesan-privacy.php:117
+#: includes/class-sesan-privacy.php:118
 #: includes/class-sesan-subscribers-list-table.php:61
 msgid "Subscribed"
 msgstr ""
@@ -360,30 +360,43 @@ msgid "Your data is deleted when you unsubscribe. Signups that are never confirm
 msgstr ""
 
 #: includes/class-sesan-privacy.php:58
-msgid "To limit abuse, signup and change-of-address requests store a keyed hash of your IP address for up to one hour, and of your email address for up to 24 hours. The addresses themselves are not stored."
+msgid "To limit abuse, signup requests store a keyed hash of your IP address for up to one hour, and of your email address for up to 24 hours. The addresses themselves are not stored in these records. We also count change-of-address requests per subscriber for 24 hours."
 msgstr ""
 
 #: includes/class-sesan-privacy.php:59
-msgid "If Cloudflare Turnstile is enabled, the signup form loads a script from Cloudflare and sends your response to Cloudflare for verification."
+msgid "If you ask to change your address, the new address is held until the confirmation email is sent, normally within a minute."
 msgstr ""
 
 #: includes/class-sesan-privacy.php:60
+msgid "If Cloudflare Turnstile is enabled, the signup form loads a script from Cloudflare and sends your response to Cloudflare for verification."
+msgstr ""
+
+#: includes/class-sesan-privacy.php:61
 msgid "Email is sent through the mail service configured for this site."
 msgstr ""
 
-#: includes/class-sesan-privacy.php:73
-#: includes/class-sesan-privacy.php:87
-#: includes/class-sesan-privacy.php:105
+#: includes/class-sesan-privacy.php:74
+#: includes/class-sesan-privacy.php:88
+#: includes/class-sesan-privacy.php:106
+#: includes/class-sesan-privacy.php:136
 msgid "Email subscription"
 msgstr ""
 
-#: includes/class-sesan-privacy.php:113
+#: includes/class-sesan-privacy.php:114
 #: includes/class-sesan-subscribers-list-table.php:60
 msgid "Status"
 msgstr ""
 
-#: includes/class-sesan-privacy.php:121
+#: includes/class-sesan-privacy.php:122
 msgid "Confirmed"
+msgstr ""
+
+#: includes/class-sesan-privacy.php:140
+msgid "Requested new email"
+msgstr ""
+
+#: includes/class-sesan-privacy.php:144
+msgid "Requested"
 msgstr ""
 
 #. translators: Default email subject. Keep {site_name} and {post_title} exactly as they are.
