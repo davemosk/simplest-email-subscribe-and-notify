@@ -65,23 +65,41 @@ class Sesan_Guard {
 	 * @return string Valid IP or ''.
 	 */
 	private static function server_ip( string $key ): string {
-		$value = trim( self::server_value( $key ) );
+		return self::valid_ip( self::server_value( $key ) );
+	}
+
+	/**
+	 * Validate an IP, unwrapping IPv4-mapped IPv6 (::ffff:a.b.c.d) to plain IPv4.
+	 *
+	 * @param string $value Candidate.
+	 * @return string Valid IP or ''.
+	 */
+	private static function valid_ip( string $value ): string {
+		$value = trim( $value );
+		if ( 0 === stripos( $value, '::ffff:' ) && false !== filter_var( substr( $value, 7 ), FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 ) ) {
+			$value = substr( $value, 7 );
+		}
 		return false !== filter_var( $value, FILTER_VALIDATE_IP ) ? $value : '';
 	}
 
 	/**
-	 * The rightmost public address in X-Forwarded-For. Entries to the left can
-	 * be set by the client; the proxy appends the address that connected to it.
+	 * For the manual proxy option: the rightmost public X-Forwarded-For
+	 * address, which a trusted proxy appended. Entries further left can be set
+	 * by the client, so they are never used. If that hop is a Cloudflare edge,
+	 * the visitor is Cloudflare's CF-Connecting-IP (Cloudflare sets it itself);
+	 * walking further left would let traffic sent through anyone's Cloudflare
+	 * zone or Worker pick the address.
 	 *
 	 * @return string Valid public IP or ''.
 	 */
 	private static function forwarded_ip(): string {
 		$parts = array_reverse( explode( ',', self::server_value( 'HTTP_X_FORWARDED_FOR' ) ) );
 		foreach ( $parts as $part ) {
-			$ip = trim( $part );
-			if ( false !== filter_var( $ip, FILTER_VALIDATE_IP ) && ! self::is_private_ip( $ip ) ) {
-				return $ip;
+			$ip = self::valid_ip( $part );
+			if ( '' === $ip || self::is_private_ip( $ip ) ) {
+				continue;
 			}
+			return self::is_cloudflare_ip( $ip ) ? self::server_ip( 'HTTP_CF_CONNECTING_IP' ) : $ip;
 		}
 		return '';
 	}
@@ -121,7 +139,14 @@ class Sesan_Guard {
 		if ( false === $addr || false === $net || strlen( $addr ) !== strlen( $net ) ) {
 			return false;
 		}
-		$bits = isset( $parts[1] ) ? (int) $parts[1] : strlen( $net ) * 8;
+		$max = strlen( $net ) * 8;
+		if ( ! isset( $parts[1] ) ) {
+			$bits = $max;
+		} elseif ( ctype_digit( $parts[1] ) && (int) $parts[1] <= $max ) {
+			$bits = (int) $parts[1];
+		} else {
+			return false; // Malformed prefix: never match, so a typo can't widen trust.
+		}
 		$full = intdiv( $bits, 8 );
 		if ( substr( $addr, 0, $full ) !== substr( $net, 0, $full ) ) {
 			return false;
@@ -157,20 +182,16 @@ class Sesan_Guard {
 
 	/**
 	 * Work out how visitors reach this server, and the visitor IP that implies.
+	 * Only unforgeable signals are used: the connection address itself. A
+	 * Cloudflare header is trusted only when Cloudflare is the connecting peer;
+	 * behind a local proxy nothing forwarded is trusted, because a proxy that
+	 * doesn't append to X-Forwarded-For passes the client's value through.
 	 *
-	 * @return array{source:string,ip:string} source is cloudflare, proxy or direct.
+	 * @return array{source:string,ip:string} source is cloudflare, local_proxy or direct.
 	 */
 	private static function detect(): array {
 		$remote = self::server_ip( 'REMOTE_ADDR' );
-		// Behind a local proxy, the hop that reached it is the rightmost public forwarded address.
-		$peer = $remote;
-		if ( '' !== $remote && self::is_private_ip( $remote ) ) {
-			$forwarded = self::forwarded_ip();
-			if ( '' !== $forwarded ) {
-				$peer = $forwarded;
-			}
-		}
-		if ( '' !== $peer && self::is_cloudflare_ip( $peer ) ) {
+		if ( '' !== $remote && self::is_cloudflare_ip( $remote ) ) {
 			$cf = self::server_ip( 'HTTP_CF_CONNECTING_IP' );
 			if ( '' !== $cf ) {
 				return array(
@@ -179,10 +200,10 @@ class Sesan_Guard {
 				);
 			}
 		}
-		if ( $peer !== $remote ) {
+		if ( '' !== $remote && self::is_private_ip( $remote ) && '' !== self::server_value( 'HTTP_X_FORWARDED_FOR' ) ) {
 			return array(
-				'source' => 'proxy',
-				'ip'     => $peer,
+				'source' => 'local_proxy',
+				'ip'     => $remote,
 			);
 		}
 		return array(
@@ -192,7 +213,7 @@ class Sesan_Guard {
 	}
 
 	/**
-	 * What the Automatic source currently detects: cloudflare, proxy or direct.
+	 * What the Automatic source currently detects: cloudflare, local_proxy or direct.
 	 *
 	 * @return string
 	 */

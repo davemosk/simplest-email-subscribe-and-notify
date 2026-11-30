@@ -78,17 +78,19 @@ Multisite (each site has its own queue, so loop the sites):
 
 ## Visitor IP source
 
-The rate limit needs the visitor's real IP. Setting "Visitor IP source" defaults to **Automatic**:
+The rate limit needs the visitor's real IP. Setting "Visitor IP source" defaults to **Automatic**, which only uses signals a visitor can't forge:
 
-- If the connection comes from one of Cloudflare's published edge ranges, the plugin uses `CF-Connecting-IP`. A `CF-Connecting-IP` header from anywhere else is ignored, so it can't be forged.
-- If the connection comes from a private or loopback address (a local reverse proxy or load balancer), the plugin uses the rightmost public address in `X-Forwarded-For`, the one your proxy appended. Entries to the left are set by the client and are ignored. Cloudflare in front of a local proxy is recognised too.
+- If the connection comes from one of Cloudflare's published edge ranges, the plugin uses `CF-Connecting-IP`. A `CF-Connecting-IP` header from anywhere else is ignored.
 - Otherwise it uses the connection address (`REMOTE_ADDR`).
+- If the connection comes from a private or loopback address and an `X-Forwarded-For` header is present (a local reverse proxy or load balancer), Automatic still uses the connection address and the settings page shows a warning. It can't tell whether your proxy appends the real visitor address to `X-Forwarded-For` or passes the client's value through, so it doesn't guess. If yours appends (nginx `$proxy_add_x_forwarded_for`, and the Apache and HAProxy defaults do), choose **Behind another proxy or load balancer**.
 
-The settings page shows what Automatic detected and the IP each option sees for you. Manual options remain for unusual setups: Direct (`REMOTE_ADDR`), Cloudflare (`CF-Connecting-IP`, trusted from any peer) and Other proxy (rightmost public `X-Forwarded-For` entry).
+The settings page shows what Automatic detected and the IP each option sees for you. Manual options:
 
-- If your server already restores the real IP (Apache `mod_remoteip`, nginx `real_ip`), Automatic sees a direct connection and does the right thing.
-- With the manual Cloudflare or Other proxy options, lock the origin server to accept traffic only from the proxy. Otherwise anyone can forge the header and evade the rate limit.
-- Cloudflare's ranges are bundled with the plugin and updated in releases. Override them with the `sesan_cloudflare_ranges` filter if needed.
+- **Directly from the connection:** `REMOTE_ADDR`.
+- **Behind Cloudflare:** `CF-Connecting-IP`, trusted from any peer. Lock your origin to Cloudflare's IPs, or a client can forge it.
+- **Behind another proxy or load balancer:** the rightmost public `X-Forwarded-For` address (the one your proxy appended); if that hop is a Cloudflare edge, `CF-Connecting-IP` instead. Only choose it if your proxy appends to `X-Forwarded-For`, or a client can forge it.
+
+If your server already restores the real IP (Apache `mod_remoteip`, nginx `real_ip`), Automatic sees a direct connection and does the right thing. Cloudflare's ranges are bundled with the plugin and updated in releases. Override them with the `sesan_cloudflare_ranges` filter if needed.
 
 ## Cloudflare Turnstile (optional)
 

@@ -196,23 +196,64 @@ class Sesan_Test_Admin_Settings extends WP_UnitTestCase {
 	}
 
 	/**
-	 * The IP source field offers Automatic first, checked by default, and says what it detected.
+	 * Render the IP source field with the given server values.
+	 *
+	 * @param array $server REMOTE_ADDR etc.
+	 * @return string
 	 */
-	public function test_ip_source_field_shows_automatic_and_detection() {
-		$saved_remote            = $_SERVER['REMOTE_ADDR'] ?? null;
-		$_SERVER['REMOTE_ADDR']  = '173.245.48.10';
-		$_SERVER['HTTP_CF_CONNECTING_IP'] = '198.51.100.7';
+	private function render_ip_field( array $server ): string {
+		$keys  = array( 'REMOTE_ADDR', 'HTTP_CF_CONNECTING_IP', 'HTTP_X_FORWARDED_FOR' );
+		$saved = array();
+		foreach ( $keys as $k ) {
+			$saved[ $k ] = $_SERVER[ $k ] ?? null;
+			unset( $_SERVER[ $k ] );
+		}
+		foreach ( $server as $k => $v ) {
+			$_SERVER[ $k ] = $v;
+		}
 		delete_option( Sesan_Settings::OPTION );
 		ob_start();
 		Sesan_Admin_Settings::field_ip_source();
 		$html = (string) ob_get_clean();
-		unset( $_SERVER['HTTP_CF_CONNECTING_IP'] );
-		$_SERVER['REMOTE_ADDR'] = $saved_remote;
+		foreach ( $keys as $k ) {
+			if ( null === $saved[ $k ] ) {
+				unset( $_SERVER[ $k ] );
+			} else {
+				$_SERVER[ $k ] = $saved[ $k ];
+			}
+		}
+		return $html;
+	}
 
+	/**
+	 * The IP source field offers Automatic first, checked by default, and says what it detected.
+	 */
+	public function test_ip_source_field_shows_automatic_and_detection() {
+		$html = $this->render_ip_field(
+			array(
+				'REMOTE_ADDR'           => '173.245.48.10',
+				'HTTP_CF_CONNECTING_IP' => '198.51.100.7',
+			)
+		);
 		$this->assertMatchesRegularExpression( '/value="auto" checked/', $html );
 		$this->assertLessThan( strpos( $html, 'value="direct"' ), strpos( $html, 'value="auto"' ) );
-		$this->assertStringContainsString( 'Automatic (recommended)', $html );
-		$this->assertStringContainsString( 'Detected: Cloudflare', $html );
-		$this->assertStringContainsString( '198.51.100.7', $html );
+		$this->assertStringContainsString( 'Automatic (recommended). Detected: Cloudflare', $html );
+		$auto_row = substr( $html, strpos( $html, 'value="auto"' ), strpos( $html, 'value="direct"' ) - strpos( $html, 'value="auto"' ) );
+		$this->assertStringContainsString( '198.51.100.7', $auto_row, 'The Automatic row shows the visitor IP it chose.' );
+		$this->assertStringNotContainsString( 'local proxy', $html );
+	}
+
+	/**
+	 * Behind a local proxy, Automatic warns and points to the manual proxy option.
+	 */
+	public function test_ip_source_field_warns_about_local_proxy() {
+		$html = $this->render_ip_field(
+			array(
+				'REMOTE_ADDR'          => '127.0.0.1',
+				'HTTP_X_FORWARDED_FOR' => '198.51.100.7',
+			)
+		);
+		$this->assertStringContainsString( 'Automatic (recommended). Detected: a local proxy', $html );
+		$this->assertStringContainsString( 'If that proxy adds X-Forwarded-For, choose &quot;Behind another proxy or load balancer&quot;', $html );
 	}
 }

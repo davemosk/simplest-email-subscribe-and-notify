@@ -224,21 +224,21 @@ class Sesan_Admin_Settings {
 	 */
 	public static function field_ip_source(): void {
 		$current  = (string) Sesan_Settings::get( 'ip_source' );
+		$source   = Sesan_Guard::detected_source();
 		$detected = array(
-			'cloudflare' => __( 'Cloudflare', 'simplest-email-subscribe-and-notify' ),
-			'proxy'      => __( 'a proxy or load balancer', 'simplest-email-subscribe-and-notify' ),
-			'direct'     => __( 'a direct connection', 'simplest-email-subscribe-and-notify' ),
+			'cloudflare'  => __( 'Automatic (recommended). Detected: Cloudflare', 'simplest-email-subscribe-and-notify' ),
+			'local_proxy' => __( 'Automatic (recommended). Detected: a local proxy (see the note below)', 'simplest-email-subscribe-and-notify' ),
+			'direct'      => __( 'Automatic (recommended). Detected: a direct connection', 'simplest-email-subscribe-and-notify' ),
 		);
 		$options  = array(
-			'auto'       => sprintf(
-				/* translators: %s: what was detected, e.g. "Cloudflare". */
-				__( 'Automatic (recommended). Detected: %s', 'simplest-email-subscribe-and-notify' ),
-				$detected[ Sesan_Guard::detected_source() ]
-			),
+			'auto'       => $detected[ $source ],
 			'direct'     => __( 'Directly from the connection', 'simplest-email-subscribe-and-notify' ),
 			'cloudflare' => __( 'Behind Cloudflare', 'simplest-email-subscribe-and-notify' ),
 			'proxy'      => __( 'Behind another proxy or load balancer', 'simplest-email-subscribe-and-notify' ),
 		);
+		if ( 'local_proxy' === $source ) {
+			echo '<div class="notice notice-warning inline"><p>' . esc_html__( 'Your server receives visitors through a local proxy, so Automatic sees every visitor as the proxy\'s address and they share one signup limit. If that proxy adds X-Forwarded-For, choose "Behind another proxy or load balancer" and check that the IP shown for it is yours.', 'simplest-email-subscribe-and-notify' ) . '</p></div>';
+		}
 		foreach ( $options as $value => $label ) {
 			$ip = Sesan_Guard::client_ip_for( $value );
 			printf(

@@ -4,7 +4,7 @@ Tags: subscribe, email, notification, newsletter, new post
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 0.3.0
+Stable tag: 0.3.1
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -71,7 +71,7 @@ Any plugin that hooks `wp_mail()` works: WP Mail SMTP, FluentSMTP, Post SMTP, Ea
 
 = My site is behind Cloudflare. Does it matter? =
 
-The per-IP rate limit needs the visitor's real IP. In Settings, "Visitor IP source" defaults to Automatic: it uses `CF-Connecting-IP` only when the connection really comes from Cloudflare's published ranges, uses the rightmost public `X-Forwarded-For` address behind a local proxy or load balancer, and otherwise uses the connection address. The settings page shows what it detected and the IP each option sees for you. Manual Direct, Cloudflare and Other proxy options remain for unusual setups; if you choose a manual header option, make sure your origin server only accepts traffic from the proxy, otherwise bots can forge the header.
+The per-IP rate limit needs the visitor's real IP. In Settings, "Visitor IP source" defaults to Automatic, which only uses signals a visitor can't forge: `CF-Connecting-IP` when the connection really comes from Cloudflare's published ranges, otherwise the connection address. Behind a local proxy or load balancer it shows a warning: if your proxy appends the visitor's address to `X-Forwarded-For`, choose "Behind another proxy or load balancer". The settings page shows what Automatic detected and the IP each option sees for you. With a manual Cloudflare or proxy option, make sure your origin server only accepts traffic from that proxy, otherwise bots can forge the header.
 
 = Why no open tracking? =
 
@@ -111,6 +111,12 @@ Yes. Under Settings > Subscribe and Notify, edit "Greeting". The default is `Hi 
 Only if you enable Cloudflare Turnstile. See "External service" above.
 
 == Changelog ==
+
+= 0.3.1 =
+* Security: Automatic no longer reads X-Forwarded-For behind a local proxy, because a proxy that doesn't append to it passes the client's value through. It shows a warning there instead; choose "Behind another proxy or load balancer" if your proxy appends to X-Forwarded-For.
+* "Behind another proxy or load balancer": when the hop your proxy recorded is a Cloudflare edge (Cloudflare in front of a load balancer), the visitor IP comes from Cloudflare's CF-Connecting-IP. Addresses further left in X-Forwarded-For are never used.
+* IPv4-mapped IPv6 connection addresses (::ffff:a.b.c.d) are recognised. Malformed custom Cloudflare ranges never match.
+* Upgrade note: if you chose "Behind another proxy or load balancer" before 0.3.0, check the settings page and confirm the IP shown for it is yours. Sites that ever saved the settings page under 0.1 or 0.2 stay on Direct; switch to Automatic if you never chose deliberately.
 
 = 0.3.0 =
 * New: "Automatic" visitor IP source, now the default. It trusts Cloudflare's header only when the connection really comes from Cloudflare, and reads X-Forwarded-For only behind a local proxy. The settings page shows what it detected.
