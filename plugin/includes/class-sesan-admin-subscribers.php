@@ -71,7 +71,7 @@ class Sesan_Admin_Subscribers {
 	 * @param bool   $skip_confirm Already consented: create (or activate a pending row) as active, send nothing.
 	 * @param string $first_name   Optional first name.
 	 * @param string $last_name    Optional last name.
-	 * @return string added|invited|invite_failed|exists|invalid
+	 * @return string added|invited|invite_failed|exists|names_updated|invalid
 	 */
 	public static function add( string $email, bool $skip_confirm, string $first_name = '', string $last_name = '' ): string {
 		$email = Sesan_Subscribers::normalize_email( $email );
@@ -88,7 +88,7 @@ class Sesan_Admin_Subscribers {
 				Sesan_Subscribers::activate( (int) $existing->id );
 				return 'added';
 			}
-			return 'exists';
+			return null !== $first || null !== $last ? 'names_updated' : 'exists';
 		}
 		$sub = Sesan_Subscribers::create( $email, $skip_confirm ? 'active' : 'pending', $first_name, $last_name );
 		if ( ! $sub ) {
@@ -213,7 +213,7 @@ class Sesan_Admin_Subscribers {
 	 * Import parsed rows. Never sends mail.
 	 *
 	 * @param array $rows Rows from Sesan_Csv::parse().
-	 * @return array{added:int,updated:int,existing:int,invalid:int}
+	 * @return array{added:int,updated:int,existing:int,invalid:int,skipped:int}
 	 */
 	public static function import_rows( array $rows ): array {
 		$result = array(
@@ -221,12 +221,19 @@ class Sesan_Admin_Subscribers {
 			'updated'  => 0,
 			'existing' => 0,
 			'invalid'  => 0,
+			'skipped'  => 0,
 		);
 		$seen   = array();
 		foreach ( $rows as $row ) {
 			$email = Sesan_Subscribers::normalize_email( (string) ( $row['email'] ?? '' ) );
 			if ( '' === $email || ! is_email( $email ) ) {
 				++$result['invalid'];
+				continue;
+			}
+			// "c" is The Newsletter Plugin's code for confirmed.
+			$status = (string) ( $row['status'] ?? '' );
+			if ( '' !== $status && ! in_array( $status, array( 'active', 'subscribed', 'confirmed', 'c' ), true ) ) {
+				++$result['skipped'];
 				continue;
 			}
 			if ( isset( $seen[ $email ] ) ) {
@@ -285,6 +292,10 @@ class Sesan_Admin_Subscribers {
 			self::back( 'import_no_file' );
 			return;
 		}
+		if ( function_exists( 'set_time_limit' ) ) {
+			@set_time_limit( 300 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, Squiz.PHP.DiscouragedFunctions.Discouraged -- Large imports need more time; may be disabled by the host; the import still runs within the default limit.
+		}
+		wp_raise_memory_limit( 'admin' );
 		$parsed = Sesan_Csv::parse( $contents );
 		if ( '' !== $parsed['error'] ) {
 			self::back( 'import_no_email_column' );
@@ -343,6 +354,7 @@ class Sesan_Admin_Subscribers {
 			'invited'                => array( 'success', __( 'Subscriber added. A confirmation email will be sent shortly; they stay pending until they confirm.', 'simplest-email-subscribe-and-notify' ) ),
 			'invite_failed'          => array( 'warning', __( 'Subscriber added, but the confirmation email could not be scheduled.', 'simplest-email-subscribe-and-notify' ) ),
 			'exists'                 => array( 'warning', __( 'That address is already subscribed or pending. Nothing was changed.', 'simplest-email-subscribe-and-notify' ) ),
+			'names_updated'          => array( 'success', __( 'That address is already subscribed. Missing name details were added.', 'simplest-email-subscribe-and-notify' ) ),
 			'invalid'                => array( 'error', __( 'That is not a valid email address.', 'simplest-email-subscribe-and-notify' ) ),
 			'import_no_file'         => array( 'error', __( 'No file was uploaded, or the upload failed. Choose a .csv file and try again.', 'simplest-email-subscribe-and-notify' ) ),
 			'import_too_large'       => array( 'error', __( 'That file is larger than 2 MB. Split it and import the parts.', 'simplest-email-subscribe-and-notify' ) ),
@@ -358,16 +370,17 @@ class Sesan_Admin_Subscribers {
 		);
 		if ( 'imported' === $key ) {
 			$n = array();
-			foreach ( array( 'added', 'updated', 'existing', 'invalid' ) as $k ) {
+			foreach ( array( 'added', 'updated', 'existing', 'invalid', 'skipped' ) as $k ) {
 				$n[ $k ] = isset( $_GET[ $k ] ) ? absint( $_GET[ $k ] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			}
 			$text = sprintf(
-				/* translators: 1: added, 2: updated, 3: already subscribed, 4: invalid. */
-				__( 'Imported: %1$d added, %2$d updated, %3$d already subscribed, %4$d invalid.', 'simplest-email-subscribe-and-notify' ),
+				/* translators: 1: added, 2: updated, 3: already subscribed, 4: invalid, 5: skipped. */
+				__( 'Imported: %1$d added, %2$d updated, %3$d already subscribed, %4$d invalid, %5$d skipped (not active in the file).', 'simplest-email-subscribe-and-notify' ),
 				$n['added'],
 				$n['updated'],
 				$n['existing'],
-				$n['invalid']
+				$n['invalid'],
+				$n['skipped']
 			);
 			return '<div class="notice notice-success is-dismissible"><p>' . esc_html( $text ) . '</p><p>' . esc_html__( 'Imported subscribers are active immediately and receive no confirmation email.', 'simplest-email-subscribe-and-notify' ) . '</p></div>';
 		}

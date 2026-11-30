@@ -329,7 +329,7 @@ class Sesan_Test_Admin_Subscribers extends WP_UnitTestCase {
 	 */
 	public function test_admin_add_existing_fills_empty_names_only() {
 		Sesan_Subscribers::create( 'e@example.com', 'active', 'Keep', '' );
-		$this->assertSame( 'exists', Sesan_Admin_Subscribers::add( 'e@example.com', false, 'Other', 'Fill' ) );
+		$this->assertSame( 'names_updated', Sesan_Admin_Subscribers::add( 'e@example.com', false, 'Other', 'Fill' ) );
 		$sub = Sesan_Subscribers::find_by_email( 'e@example.com' );
 		$this->assertSame( 'Keep', $sub->first_name );
 		$this->assertSame( 'Fill', $sub->last_name );
@@ -442,6 +442,7 @@ class Sesan_Test_Admin_Subscribers extends WP_UnitTestCase {
 				'updated'  => 1,
 				'existing' => 1,
 				'invalid'  => 1,
+				'skipped'  => 0,
 			),
 			Sesan_Admin_Subscribers::import_rows( $rows )
 		);
@@ -457,6 +458,119 @@ class Sesan_Test_Admin_Subscribers extends WP_UnitTestCase {
 		$this->assertSame( 'Me', $named->last_name );
 		$this->assertSame( array(), $this->events() );
 		$this->assertCount( 0, $GLOBALS['phpmailer']->mock_sent );
+	}
+
+	/**
+	 * Only rows marked active, subscribed or confirmed (or with no status) import.
+	 */
+	public function test_import_rows_skips_rows_not_active_in_file() {
+		$csv = "email,status\n";
+		foreach ( array( 'active', 'subscribed', 'confirmed', 'c', '', 'pending', 'unsubscribed', 'bounced', 'unconfirmed', 's', 'u', 'b' ) as $i => $status ) {
+			$csv .= 'r' . $i . '@example.com,' . strtoupper( $status ) . "\n";
+		}
+		$parsed = Sesan_Csv::parse( $csv );
+		$this->assertSame(
+			array(
+				'added'    => 5,
+				'updated'  => 0,
+				'existing' => 0,
+				'invalid'  => 0,
+				'skipped'  => 7,
+			),
+			Sesan_Admin_Subscribers::import_rows( $parsed['rows'] )
+		);
+		for ( $i = 0; $i < 5; $i++ ) {
+			$this->assertSame( 'active', Sesan_Subscribers::find_by_email( 'r' . $i . '@example.com' )->status );
+		}
+		for ( $i = 5; $i < 12; $i++ ) {
+			$this->assertNull( Sesan_Subscribers::find_by_email( 'r' . $i . '@example.com' ) );
+		}
+	}
+
+	/**
+	 * Re-importing our own export skips pending rows.
+	 */
+	public function test_import_own_export_skips_pending() {
+		Sesan_Subscribers::create( 'act@example.com', 'active', 'Ann', 'Lee' );
+		Sesan_Subscribers::create( 'pen@example.com', 'pending' );
+		$csv = Sesan_Csv::build(
+			array(
+				Sesan_Subscribers::find_by_email( 'act@example.com' ),
+				Sesan_Subscribers::find_by_email( 'pen@example.com' ),
+			)
+		);
+		Sesan_Subscribers::delete( (int) Sesan_Subscribers::find_by_email( 'pen@example.com' )->id );
+		$parsed = Sesan_Csv::parse( $csv );
+		$this->assertSame(
+			array(
+				'added'    => 0,
+				'updated'  => 0,
+				'existing' => 1,
+				'invalid'  => 0,
+				'skipped'  => 1,
+			),
+			Sesan_Admin_Subscribers::import_rows( $parsed['rows'] )
+		);
+		$this->assertNull( Sesan_Subscribers::find_by_email( 'pen@example.com' ) );
+	}
+
+	/**
+	 * A skipped row never touches an existing subscriber.
+	 */
+	public function test_import_skipped_row_does_not_modify_existing() {
+		Sesan_Subscribers::create( 'ex@example.com', 'pending' );
+		$result = Sesan_Admin_Subscribers::import_rows(
+			array(
+				array(
+					'email'      => 'ex@example.com',
+					'first_name' => 'Pat',
+					'last_name'  => 'Lee',
+					'status'     => 'unsubscribed',
+				),
+			)
+		);
+		$this->assertSame( 1, $result['skipped'] );
+		$sub = Sesan_Subscribers::find_by_email( 'ex@example.com' );
+		$this->assertSame( 'pending', $sub->status );
+		$this->assertSame( '', $sub->first_name );
+		$this->assertSame( '', $sub->last_name );
+	}
+
+	/**
+	 * A pending subscriber needing no change counts as existing and stays pending.
+	 */
+	public function test_import_unchanged_pending_counts_existing_and_stays_pending() {
+		Sesan_Subscribers::create( 'pn@example.com', 'pending', 'Pat', 'Lee' );
+		$result = Sesan_Admin_Subscribers::import_rows(
+			array(
+				array(
+					'email'      => 'pn@example.com',
+					'first_name' => 'Pat',
+					'last_name'  => 'Lee',
+					'status'     => 'active',
+				),
+			)
+		);
+		$this->assertSame( 1, $result['existing'] );
+		$sub = Sesan_Subscribers::find_by_email( 'pn@example.com' );
+		$this->assertSame( 'pending', $sub->status );
+		$this->assertNull( $sub->confirmed_at );
+	}
+
+	/**
+	 * Filling names on an existing subscriber has its own notice.
+	 */
+	public function test_add_existing_with_names_filled_notice() {
+		Sesan_Subscribers::create( 'nu@example.com', 'active' );
+		$this->assertSame( 'names_updated', Sesan_Admin_Subscribers::add( 'nu@example.com', false, 'Ann', '' ) );
+		$this->assertSame( 'exists', Sesan_Admin_Subscribers::add( 'nu@example.com', false, 'Other', '' ) );
+		$this->be_admin();
+		set_current_screen( 'toplevel_page_sesan-subscribers' );
+		$_GET['sesan_notice'] = 'names_updated';
+		ob_start();
+		Sesan_Admin_Subscribers::render_page();
+		$html = (string) ob_get_clean();
+		$this->assertStringContainsString( 'That address is already subscribed. Missing name details were added.', $html );
 	}
 
 	/**
@@ -484,6 +598,7 @@ class Sesan_Test_Admin_Subscribers extends WP_UnitTestCase {
 		$loc                  = $this->redirect_of( array( Sesan_Admin_Subscribers::class, 'handle_import' ) );
 		$this->assertStringContainsString( 'sesan_notice=imported', $loc );
 		$this->assertStringContainsString( 'added=1', $loc );
+		$this->assertStringContainsString( 'skipped=0', $loc );
 		$this->assertSame( 'Ann', Sesan_Subscribers::find_by_email( 'a@example.com' )->first_name );
 	}
 
@@ -568,6 +683,7 @@ class Sesan_Test_Admin_Subscribers extends WP_UnitTestCase {
 		$_GET['updated']      = '2';
 		$_GET['existing']     = '1';
 		$_GET['invalid']      = '4';
+		$_GET['skipped']      = '5';
 		ob_start();
 		Sesan_Admin_Subscribers::render_page();
 		$html = (string) ob_get_clean();
@@ -577,7 +693,7 @@ class Sesan_Test_Admin_Subscribers extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'accept=".csv,text/csv"', $html );
 		$this->assertStringContainsString( 'action=sesan_export', $html );
 		$this->assertStringContainsString( '_wpnonce=' . wp_create_nonce( 'sesan_export' ), $html );
-		$this->assertStringContainsString( 'Imported: 3 added, 2 updated, 1 already subscribed, 4 invalid.', $html );
+		$this->assertStringContainsString( 'Imported: 3 added, 2 updated, 1 already subscribed, 4 invalid, 5 skipped (not active in the file).', $html );
 		$this->assertStringContainsString( 'Imported subscribers are active immediately and receive no confirmation email.', $html );
 	}
 }

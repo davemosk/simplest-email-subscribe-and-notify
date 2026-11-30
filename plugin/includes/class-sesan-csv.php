@@ -22,10 +22,11 @@ class Sesan_Csv {
 	 * @var array<string,string[]>
 	 */
 	private const ALIASES = array(
-		'email' => array( 'email', 'emailaddress', 'mail', 'subscriberemail' ),
-		'first' => array( 'firstname', 'first', 'givenname', 'fname' ),
-		'last'  => array( 'lastname', 'last', 'surname', 'familyname', 'lname' ),
-		'full'  => array( 'name', 'fullname', 'subscribername' ),
+		'email'  => array( 'email', 'emailaddress', 'mail', 'subscriberemail' ),
+		'first'  => array( 'firstname', 'first', 'givenname', 'fname' ),
+		'last'   => array( 'lastname', 'last', 'surname', 'familyname', 'lname' ),
+		'full'   => array( 'name', 'fullname', 'subscribername' ),
+		'status' => array( 'status', 'subscriberstatus', 'state' ),
 	);
 
 	/**
@@ -43,7 +44,7 @@ class Sesan_Csv {
 	 * Parse CSV contents into subscriber rows.
 	 *
 	 * @param string $contents Raw file contents.
-	 * @return array{rows:array<int,array{email:string,first_name:string,last_name:string}>,error:string}
+	 * @return array{rows:array<int,array{email:string,first_name:string,last_name:string,status:string}>,error:string}
 	 */
 	public static function parse( string $contents ): array {
 		$no_email = array(
@@ -52,10 +53,15 @@ class Sesan_Csv {
 		);
 		$contents = preg_replace( '/^\xEF\xBB\xBF/', '', $contents );
 		$contents = (string) $contents;
+		// Excel on Windows saves CSV as Windows-1252; convert anything that is not UTF-8.
+		if ( function_exists( 'mb_check_encoding' ) && ! mb_check_encoding( $contents, 'UTF-8' ) ) {
+			$contents = (string) mb_convert_encoding( $contents, 'UTF-8', 'Windows-1252' );
+		}
 		if ( '' === trim( $contents ) ) {
 			return $no_email;
 		}
 
+		// strtok() skips leading blank lines, so this is the first non-blank line.
 		$header_line = (string) strtok( $contents, "\r\n" );
 		$counts      = array(
 			','  => substr_count( $header_line, ',' ),
@@ -79,13 +85,15 @@ class Sesan_Csv {
 		fwrite( $stream, $contents ); // phpcs:ignore WordPress.WP.AlternativeFunctions
 		rewind( $stream );
 
-		$map     = null;
-		$rows    = array();
-		$has_sep = false;
+		$map  = null;
+		$rows = array();
 		while ( true ) {
 			$record = fgetcsv( $stream, 0, $delimiter, '"', '' );
 			if ( false === $record ) {
 				break;
+			}
+			if ( 1 === count( $record ) && null === $record[0] ) {
+				continue;
 			}
 			if ( null === $map ) {
 				$map = array();
@@ -101,22 +109,23 @@ class Sesan_Csv {
 					fclose( $stream ); // phpcs:ignore WordPress.WP.AlternativeFunctions
 					return $no_email;
 				}
-				$has_sep = isset( $map['first'] ) || isset( $map['last'] );
-				continue;
-			}
-			if ( 1 === count( $record ) && null === $record[0] ) {
 				continue;
 			}
 			$get   = static function ( string $field ) use ( $map, $record ): string {
-				return isset( $map[ $field ] ) && isset( $record[ $map[ $field ] ] ) ? trim( (string) $record[ $map[ $field ] ] ) : '';
+				return isset( $map[ $field ] ) && isset( $record[ $map[ $field ] ] ) ? trim( self::undefuse( (string) $record[ $map[ $field ] ] ) ) : '';
 			};
 			$email = $get( 'email' );
 			$first = $get( 'first' );
 			$last  = $get( 'last' );
-			if ( ! $has_sep && isset( $map['full'] ) ) {
-				$parts = preg_split( '/\s+/', $get( 'full' ), 2 );
-				$first = (string) ( $parts[0] ?? '' );
-				$last  = (string) ( $parts[1] ?? '' );
+			if ( ! isset( $map['first'] ) && isset( $map['full'] ) ) {
+				if ( isset( $map['last'] ) ) {
+					// "Name" beside "Surname" holds the first name.
+					$first = $get( 'full' );
+				} else {
+					$parts = preg_split( '/\s+/', $get( 'full' ), 2 );
+					$first = (string) ( $parts[0] ?? '' );
+					$last  = (string) ( $parts[1] ?? '' );
+				}
 			}
 			if ( '' === $email && '' === $first && '' === $last ) {
 				continue;
@@ -125,6 +134,7 @@ class Sesan_Csv {
 				'email'      => $email,
 				'first_name' => $first,
 				'last_name'  => $last,
+				'status'     => strtolower( $get( 'status' ) ),
 			);
 		}
 		fclose( $stream ); // phpcs:ignore WordPress.WP.AlternativeFunctions
@@ -132,6 +142,19 @@ class Sesan_Csv {
 			'rows'  => $rows,
 			'error' => '',
 		);
+	}
+
+	/**
+	 * Undo cell(): strip one leading "'" when a formula character follows.
+	 *
+	 * @param string $value Cell value.
+	 * @return string
+	 */
+	private static function undefuse( string $value ): string {
+		if ( strlen( $value ) > 1 && "'" === $value[0] && false !== strpos( "=+-@\t\r", $value[1] ) ) {
+			return substr( $value, 1 );
+		}
+		return $value;
 	}
 
 	/**
