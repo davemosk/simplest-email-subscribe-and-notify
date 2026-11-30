@@ -98,6 +98,7 @@ class Sesan_Install {
   last_error TEXT NULL,
   created_at DATETIME NOT NULL,
   sent_at DATETIME NULL,
+  claimed_at DATETIME NULL,
   PRIMARY KEY  (id),
   UNIQUE KEY post_sub (post_id, subscriber_id),
   KEY status (status)

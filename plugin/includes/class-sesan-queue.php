@@ -19,6 +19,7 @@ class Sesan_Queue {
 	const MAX_ATTEMPTS = 3;
 	const LOCK         = 'sesan_queue_lock';
 	const LOCK_TTL     = 300;
+	const STALE_CLAIM  = 600;
 
 	/**
 	 * Register hooks.
@@ -64,11 +65,16 @@ class Sesan_Queue {
 		try {
 			$limit = $limit ?? (int) Sesan_Settings::get( 'batch_size' );
 			$table = Sesan_Install::queue_table();
+			self::sweep_stale();
 			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery
 			$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE status = 'pending' ORDER BY id LIMIT %d", max( 0, $limit ) ) );
 			foreach ( $rows as $row ) {
 				++$attempted;
-				self::process_row( $row );
+				try {
+					self::process_row( $row );
+				} catch ( \Throwable $e ) {
+					self::finish( (int) $row->id, $e->getMessage() );
+				}
 			}
 		} finally {
 			delete_transient( self::LOCK );
@@ -104,30 +110,57 @@ class Sesan_Queue {
 			$wpdb->delete( $table, array( 'id' => (int) $row->id ) );
 			return;
 		}
-		$result = Sesan_Mailer::send_notification( $post, $sub );
-		if ( true === $result ) {
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
-			$wpdb->update(
-				$table,
-				array(
-					'status'  => 'sent',
-					'sent_at' => current_time( 'mysql', true ),
-				),
-				array( 'id' => (int) $row->id )
-			);
+		if ( ! self::claim( (int) $row->id ) ) {
 			return;
 		}
-		$attempts = (int) $row->attempts + 1;
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
-		$wpdb->update(
-			$table,
-			array(
-				'attempts'   => $attempts,
-				'last_error' => (string) $result,
-				'status'     => $attempts >= self::MAX_ATTEMPTS ? 'failed' : 'pending',
-			),
-			array( 'id' => (int) $row->id )
-		);
+		$result = Sesan_Mailer::send_notification( $post, $sub );
+		self::finish( (int) $row->id, true === $result ? null : (string) $result );
+	}
+
+	/**
+	 * Atomically claim a pending row for sending.
+	 *
+	 * @param int $id Row ID.
+	 * @return bool True if this caller now owns the row.
+	 */
+	public static function claim( int $id ): bool {
+		global $wpdb;
+		$table = Sesan_Install::queue_table();
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery
+		$n = $wpdb->query( $wpdb->prepare( "UPDATE {$table} SET status = 'sending', attempts = attempts + 1, claimed_at = %s WHERE id = %d AND status = 'pending'", current_time( 'mysql', true ), $id ) );
+		return 1 === $n;
+	}
+
+	/**
+	 * Record the outcome of a claimed row.
+	 *
+	 * @param int         $id    Row ID.
+	 * @param string|null $error Error message, or null on success.
+	 * @return void
+	 */
+	private static function finish( int $id, ?string $error ): void {
+		global $wpdb;
+		$table = Sesan_Install::queue_table();
+		if ( null === $error ) {
+			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery
+			$wpdb->query( $wpdb->prepare( "UPDATE {$table} SET status = 'sent', sent_at = %s WHERE id = %d", current_time( 'mysql', true ), $id ) );
+			return;
+		}
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery
+		$wpdb->query( $wpdb->prepare( "UPDATE {$table} SET last_error = %s, status = IF(attempts >= %d, 'failed', 'pending') WHERE id = %d", $error, self::MAX_ATTEMPTS, $id ) );
+	}
+
+	/**
+	 * Release rows whose claim is older than the stale threshold.
+	 *
+	 * @return void
+	 */
+	private static function sweep_stale(): void {
+		global $wpdb;
+		$table  = Sesan_Install::queue_table();
+		$cutoff = gmdate( 'Y-m-d H:i:s', time() - self::STALE_CLAIM );
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery
+		$wpdb->query( $wpdb->prepare( "UPDATE {$table} SET last_error = 'Interrupted', status = IF(attempts >= %d, 'failed', 'pending') WHERE status = 'sending' AND claimed_at < %s", self::MAX_ATTEMPTS, $cutoff ) );
 	}
 
 	/**
@@ -162,9 +195,8 @@ class Sesan_Queue {
 		);
 		foreach ( $rows as $r ) {
 			$out['total'] += (int) $r->n;
-			if ( isset( $out[ $r->status ] ) ) {
-				$out[ $r->status ] = (int) $r->n;
-			}
+			$key           = 'sending' === $r->status ? 'pending' : $r->status;
+			$out[ $key ]  += (int) $r->n;
 		}
 		return $out;
 	}

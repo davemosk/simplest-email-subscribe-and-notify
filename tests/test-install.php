@@ -52,6 +52,12 @@ class Sesan_Test_Install extends WP_UnitTestCase {
 		$this->assertNotFalse( wp_next_scheduled( 'sesan_daily_cleanup' ) );
 	}
 
+	public function test_queue_table_has_claimed_at_column() {
+		global $wpdb;
+		$cols = $wpdb->get_col( 'SHOW COLUMNS FROM ' . Sesan_Install::queue_table() ); // phpcs:ignore WordPress.DB
+		$this->assertContains( 'claimed_at', $cols );
+	}
+
 	public function test_new_site_gets_tables() {
 		if ( ! is_multisite() ) {
 			$this->markTestSkipped( 'Multisite only.' );

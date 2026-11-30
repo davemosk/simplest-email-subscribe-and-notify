@@ -149,13 +149,113 @@ class Sesan_Test_Queue extends WP_UnitTestCase {
 		$this->assertSame( 0, $this->sent_count() );
 	}
 
-	public function test_stale_lock_expires() {
-		$this->sub();
-		Sesan_Queue::enqueue_post( $this->post_id );
+	/**
+	 * Insert a raw queue row.
+	 *
+	 * @param int    $post_id Post.
+	 * @param int    $sub_id  Subscriber.
+	 * @param string $status  Status.
+	 * @param string $claimed Claimed-at GMT or empty.
+	 * @param int    $attempts Attempts.
+	 * @return int Row id.
+	 */
+	private function raw_row( int $post_id, int $sub_id, string $status, string $claimed = '', int $attempts = 0 ): int {
+		global $wpdb;
+		$wpdb->insert( // phpcs:ignore WordPress.DB
+			Sesan_Install::queue_table(),
+			array(
+				'post_id'       => $post_id,
+				'subscriber_id' => $sub_id,
+				'status'        => $status,
+				'attempts'      => $attempts,
+				'created_at'    => current_time( 'mysql', true ),
+				'claimed_at'    => '' === $claimed ? null : $claimed,
+			)
+		);
+		return (int) $wpdb->insert_id;
+	}
+
+	/**
+	 * Fetch a queue row.
+	 *
+	 * @param int $id Row id.
+	 * @return object
+	 */
+	private function row( int $id ): object {
+		global $wpdb;
+		return $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . Sesan_Install::queue_table() . ' WHERE id = %d', $id ) ); // phpcs:ignore WordPress.DB
+	}
+
+	public function test_expired_lock_and_crash_recovery() {
+		$old  = gmdate( 'Y-m-d H:i:s', time() - 3600 );
+		$s1   = $this->sub();
+		$s2   = $this->sub();
+		$s3   = $this->sub();
+		$sent = $this->raw_row( $this->post_id, (int) $s1->id, 'sent' );
+		$pend = $this->raw_row( $this->post_id, (int) $s2->id, 'pending' );
+		$stuck = $this->raw_row( $this->post_id, (int) $s3->id, 'sending', $old, 1 );
 		set_transient( 'sesan_queue_lock', 1, 300 );
-		delete_transient( 'sesan_queue_lock' );
-		$this->assertSame( 1, Sesan_Queue::process_batch() );
-		$this->assertFalse( get_transient( 'sesan_queue_lock' ) );
+		update_option( '_transient_timeout_sesan_queue_lock', time() - 10 );
+		wp_cache_delete( '_transient_timeout_sesan_queue_lock', 'options' );
+		wp_cache_delete( 'alloptions', 'options' );
+		$this->assertSame( 2, Sesan_Queue::process_batch() );
+		$this->assertSame( 2, $this->sent_count() );
+		$this->assertSame( 'sent', $this->row( $sent )->status );
+		$this->assertSame( 'sent', $this->row( $pend )->status );
+		$this->assertSame( 'sent', $this->row( $stuck )->status );
+	}
+
+	public function test_stale_sending_sweep_fails_when_attempts_exhausted() {
+		$old = gmdate( 'Y-m-d H:i:s', time() - 3600 );
+		$s1  = $this->sub();
+		$id  = $this->raw_row( $this->post_id, (int) $s1->id, 'sending', $old, 3 );
+		Sesan_Queue::process_batch();
+		$row = $this->row( $id );
+		$this->assertSame( 'failed', $row->status );
+		$this->assertSame( 'Interrupted', $row->last_error );
+		$this->assertSame( 0, $this->sent_count() );
+	}
+
+	public function test_fresh_sending_row_not_sent() {
+		$s1 = $this->sub();
+		$id = $this->raw_row( $this->post_id, (int) $s1->id, 'sending', current_time( 'mysql', true ), 1 );
+		$this->assertSame( 0, Sesan_Queue::process_batch() );
+		$this->assertSame( 0, $this->sent_count() );
+		$this->assertSame( 'sending', $this->row( $id )->status );
+		$this->assertSame( 1, Sesan_Queue::status_for_post( $this->post_id )['pending'] );
+	}
+
+	public function test_claim_is_conditional() {
+		$s1 = $this->sub();
+		$id = $this->raw_row( $this->post_id, (int) $s1->id, 'pending' );
+		$this->assertTrue( Sesan_Queue::claim( $id ) );
+		$this->assertFalse( Sesan_Queue::claim( $id ) );
+		$row = $this->row( $id );
+		$this->assertSame( 'sending', $row->status );
+		$this->assertSame( 1, (int) $row->attempts );
+		$this->assertNotNull( $row->claimed_at );
+	}
+
+	public function test_exception_counts_as_failed_attempt_and_continues() {
+		$other = self::factory()->post->create( array( 'post_title' => 'Boom' ) );
+		$this->sub();
+		Sesan_Queue::enqueue_post( $other );
+		Sesan_Queue::enqueue_post( $this->post_id );
+		$thrower = static function ( $title, $id ) use ( $other ) {
+			if ( (int) $id === $other ) {
+				throw new RuntimeException( 'render exploded' );
+			}
+			return $title;
+		};
+		add_filter( 'the_title', $thrower, 10, 2 );
+		$this->assertSame( 2, Sesan_Queue::process_batch() );
+		remove_filter( 'the_title', $thrower, 10 );
+		$this->assertSame( 1, $this->sent_count() );
+		global $wpdb;
+		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . Sesan_Install::queue_table() . ' WHERE post_id = %d', $other ) ); // phpcs:ignore WordPress.DB
+		$this->assertSame( 'pending', $row->status );
+		$this->assertSame( 1, (int) $row->attempts );
+		$this->assertSame( 'render exploded', $row->last_error );
 	}
 
 	public function test_unpublished_post_cancels_remaining() {
