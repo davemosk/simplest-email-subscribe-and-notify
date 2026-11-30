@@ -1,0 +1,326 @@
+<?php
+/**
+ * Renders and sends every email the plugin sends.
+ *
+ * @package simplest-email-subscribe-and-notify
+ *
+ * Licensed under the MIT License. See LICENSE for details.
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Email rendering and sending.
+ */
+class Sesan_Mailer {
+
+	/**
+	 * Decode entities and strip tags from a title-like string.
+	 *
+	 * @param string $text Text.
+	 * @return string
+	 */
+	private static function clean( string $text ): string {
+		return trim( wp_strip_all_tags( html_entity_decode( $text, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ) );
+	}
+
+	/**
+	 * Raw placeholder values for a post and subscriber.
+	 *
+	 * @param WP_Post $post Post.
+	 * @param object  $sub  Subscriber.
+	 * @return array
+	 */
+	public static function placeholders( WP_Post $post, object $sub ): array {
+		if ( '' !== trim( (string) $post->post_excerpt ) ) {
+			$excerpt = self::clean( (string) $post->post_excerpt );
+		} else {
+			$excerpt = wp_trim_words( wp_strip_all_tags( strip_shortcodes( (string) $post->post_content ) ), 55 );
+		}
+		$permalink = $post->ID ? get_permalink( $post ) : '';
+
+		return array(
+			'site_name'       => self::clean( (string) get_bloginfo( 'name' ) ),
+			'post_title'      => self::clean( get_the_title( $post ) ),
+			'post_url'        => $permalink ? $permalink : '#',
+			'post_excerpt'    => $excerpt,
+			'manage_url'      => Sesan_Links::url( 'manage', $sub ),
+			'unsubscribe_url' => Sesan_Links::url( 'unsubscribe', $sub ),
+		);
+	}
+
+	/**
+	 * Replace {tokens} in a template. Unknown tokens are left alone.
+	 *
+	 * @param string $template Template text.
+	 * @param array  $vars     Raw values.
+	 * @param string $context  'html' or 'text'.
+	 * @return string
+	 */
+	public static function fill( string $template, array $vars, string $context ): string {
+		$html = 'html' === $context;
+		if ( $html ) {
+			$template = esc_html( $template );
+		}
+		$out = preg_replace_callback(
+			'/\{([a-z_]+)\}/',
+			static function ( $m ) use ( $vars, $html ) {
+				if ( ! array_key_exists( $m[1], $vars ) ) {
+					return $m[0];
+				}
+				$value = (string) $vars[ $m[1] ];
+				if ( ! $html ) {
+					return $value;
+				}
+				return str_ends_with( $m[1], '_url' ) ? esc_url( $value ) : esc_html( $value );
+			},
+			$template
+		);
+		return $html ? nl2br( $out ) : $out;
+	}
+
+	/**
+	 * Render the template file.
+	 *
+	 * @param array $args Template variables.
+	 * @return string
+	 */
+	private static function template( array $args ): string {
+		// phpcs:ignore WordPress.PHP.DontExtract.extract_extract -- Template variables.
+		extract( $args, EXTR_SKIP );
+		ob_start();
+		include SESAN_DIR . 'templates/email.php';
+		return (string) ob_get_clean();
+	}
+
+	/**
+	 * Build a one-line subject.
+	 *
+	 * @param string $template Subject template.
+	 * @param array  $vars     Raw values.
+	 * @return string
+	 */
+	private static function subject( string $template, array $vars ): string {
+		return trim( preg_replace( '/\s*[\r\n]+\s*/', ' ', self::fill( $template, $vars, 'text' ) ) );
+	}
+
+	/**
+	 * Render a notification from prepared placeholder values.
+	 *
+	 * @param array $vars Placeholder values.
+	 * @return array
+	 */
+	private static function render_vars( array $vars ): array {
+		$intro  = (string) Sesan_Settings::get( 'intro' );
+		$label  = (string) Sesan_Settings::get( 'button_label' );
+		$footer = (string) Sesan_Settings::get( 'footer' );
+		$postal = (string) Sesan_Settings::get( 'postal_address' );
+
+		$html = self::template(
+			array(
+				'intro_html'          => self::fill( $intro, $vars, 'html' ),
+				'post_title_html'     => esc_html( $vars['post_title'] ),
+				'excerpt_html'        => esc_html( $vars['post_excerpt'] ),
+				'button_url'          => $vars['post_url'],
+				'button_label_html'   => self::fill( $label, $vars, 'html' ),
+				'footer_html'         => self::fill( $footer, $vars, 'html' ),
+				'manage_url'          => $vars['manage_url'],
+				'unsubscribe_url'     => $vars['unsubscribe_url'],
+				'postal_address_html' => self::fill( $postal, $vars, 'html' ),
+				'is_confirmation'     => false,
+			)
+		);
+
+		$parts = array(
+			self::fill( $intro, $vars, 'text' ),
+			$vars['post_title'],
+			$vars['post_excerpt'],
+			self::fill( $label, $vars, 'text' ) . ': ' . $vars['post_url'],
+			self::fill( $footer, $vars, 'text' ),
+			__( 'Manage your subscription', 'simplest-email-subscribe-and-notify' ) . ': ' . $vars['manage_url'],
+			__( 'Unsubscribe', 'simplest-email-subscribe-and-notify' ) . ': ' . $vars['unsubscribe_url'],
+			self::fill( $postal, $vars, 'text' ),
+		);
+		$text  = implode( "\n\n", array_filter( $parts, static fn( $p ) => '' !== trim( $p ) ) );
+
+		return array(
+			'subject' => self::subject( (string) Sesan_Settings::get( 'subject' ), $vars ),
+			'html'    => $html,
+			'text'    => $text,
+			'headers' => array(
+				'Content-Type: text/html; charset=UTF-8',
+				'List-Unsubscribe: <' . str_replace( array( "\r", "\n", '>' ), '', $vars['unsubscribe_url'] ) . '>',
+				'List-Unsubscribe-Post: List-Unsubscribe=One-Click',
+			),
+		);
+	}
+
+	/**
+	 * Render a notification email.
+	 *
+	 * @param WP_Post $post Post.
+	 * @param object  $sub  Subscriber.
+	 * @return array subject, html, text, headers.
+	 */
+	public static function render_notification( WP_Post $post, object $sub ): array {
+		return self::render_vars( self::placeholders( $post, $sub ) );
+	}
+
+	/**
+	 * Send via wp_mail with a plain-text alternative.
+	 *
+	 * @param string $to      Recipient.
+	 * @param array  $message subject, html, text, headers.
+	 * @return true|string True, or the failure message.
+	 */
+	private static function deliver( string $to, array $message ) {
+		$error   = '';
+		$init    = static function ( $phpmailer ) use ( $message ) {
+			$phpmailer->AltBody = $message['text']; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- PHPMailer property.
+		};
+		$failed  = static function ( $wp_error ) use ( &$error ) {
+			$error = $wp_error->get_error_message();
+		};
+		$headers = $message['headers'];
+
+		add_action( 'phpmailer_init', $init );
+		add_action( 'wp_mail_failed', $failed );
+		try {
+			$ok = wp_mail( $to, $message['subject'], $message['html'], $headers );
+		} finally {
+			remove_action( 'phpmailer_init', $init );
+			remove_action( 'wp_mail_failed', $failed );
+		}
+		if ( $ok ) {
+			return true;
+		}
+		return '' !== $error ? $error : __( 'The email could not be sent.', 'simplest-email-subscribe-and-notify' );
+	}
+
+	/**
+	 * Send a notification.
+	 *
+	 * @param WP_Post $post Post.
+	 * @param object  $sub  Subscriber.
+	 * @return true|string True, or an error message.
+	 */
+	public static function send_notification( WP_Post $post, object $sub ) {
+		return self::deliver( $sub->email, self::render_notification( $post, $sub ) );
+	}
+
+	/**
+	 * Send a confirmation-style email.
+	 *
+	 * @param string $to       Recipient.
+	 * @param string $subject  Subject.
+	 * @param string $intro    Intro text.
+	 * @param string $label    Button label.
+	 * @param string $link     Button link.
+	 * @return bool
+	 */
+	private static function send_confirmation_email( string $to, string $subject, string $intro, string $label, string $link ): bool {
+		$html = self::template(
+			array(
+				'intro_html'          => esc_html( $intro ),
+				'post_title_html'     => '',
+				'excerpt_html'        => '',
+				'button_url'          => $link,
+				'button_label_html'   => esc_html( $label ),
+				'footer_html'         => '',
+				'manage_url'          => '',
+				'unsubscribe_url'     => '',
+				'postal_address_html' => self::fill( (string) Sesan_Settings::get( 'postal_address' ), array(), 'html' ),
+				'is_confirmation'     => true,
+			)
+		);
+		$text = $intro . "\n\n" . $label . ': ' . $link . "\n\n"
+			. __( "If you didn't request this, ignore this email — you won't be subscribed.", 'simplest-email-subscribe-and-notify' );
+
+		return true === self::deliver(
+			$to,
+			array(
+				'subject' => trim( preg_replace( '/\s*[\r\n]+\s*/', ' ', $subject ) ),
+				'html'    => $html,
+				'text'    => $text,
+				'headers' => array( 'Content-Type: text/html; charset=UTF-8' ),
+			)
+		);
+	}
+
+	/**
+	 * Send the signup confirmation.
+	 *
+	 * @param object $sub Subscriber.
+	 * @return bool
+	 */
+	public static function send_confirmation( object $sub ): bool {
+		$site = self::clean( (string) get_bloginfo( 'name' ) );
+		return self::send_confirmation_email(
+			$sub->email,
+			/* translators: %s: site name. */
+			sprintf( __( 'Confirm your subscription to %s', 'simplest-email-subscribe-and-notify' ), $site ),
+			/* translators: %s: site name. */
+			sprintf( __( 'Please confirm your subscription to %s.', 'simplest-email-subscribe-and-notify' ), $site ),
+			__( 'Confirm subscription', 'simplest-email-subscribe-and-notify' ),
+			Sesan_Links::url( 'confirm', $sub )
+		);
+	}
+
+	/**
+	 * Send the change-of-address confirmation to the new address.
+	 *
+	 * @param object $sub       Subscriber.
+	 * @param string $new_email New address.
+	 * @return bool
+	 */
+	public static function send_change_confirmation( object $sub, string $new_email ): bool {
+		$site = self::clean( (string) get_bloginfo( 'name' ) );
+		return self::send_confirmation_email(
+			$new_email,
+			/* translators: %s: site name. */
+			sprintf( __( 'Confirm your new email address for %s', 'simplest-email-subscribe-and-notify' ), $site ),
+			/* translators: %s: site name. */
+			sprintf( __( 'Please confirm this as your new email address for %s.', 'simplest-email-subscribe-and-notify' ), $site ),
+			__( 'Confirm new address', 'simplest-email-subscribe-and-notify' ),
+			Sesan_Links::url( 'change', $sub, $new_email )
+		);
+	}
+
+	/**
+	 * Send a sample notification.
+	 *
+	 * @param string $to Recipient.
+	 * @return bool
+	 */
+	public static function send_test( string $to ): bool {
+		$posts = get_posts(
+			array(
+				'post_type'        => 'post',
+				'post_status'      => 'publish',
+				'numberposts'      => 1,
+				'suppress_filters' => true,
+			)
+		);
+		$post  = $posts ? $posts[0] : new WP_Post(
+			(object) array(
+				'ID'           => 0,
+				'post_title'   => __( 'Sample post title', 'simplest-email-subscribe-and-notify' ),
+				'post_excerpt' => __( 'This is a sample excerpt for your test email.', 'simplest-email-subscribe-and-notify' ),
+				'post_content' => '',
+			)
+		);
+		$dummy = (object) array(
+			'id'     => 0,
+			'secret' => '',
+		);
+		$vars  = self::placeholders( $post, $dummy );
+
+		$vars['post_url']        = '#';
+		$vars['manage_url']      = '#';
+		$vars['unsubscribe_url'] = '#';
+
+		return true === self::deliver( $to, self::render_vars( $vars ) );
+	}
+}

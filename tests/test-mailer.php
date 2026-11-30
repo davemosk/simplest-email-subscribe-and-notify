@@ -1,0 +1,170 @@
+<?php
+/**
+ * Mailer tests.
+ *
+ * @package simplest-email-subscribe-and-notify
+ * License: MIT
+ */
+
+/**
+ * Tests for Sesan_Mailer.
+ */
+class Sesan_Test_Mailer extends WP_UnitTestCase {
+
+	/**
+	 * Reset mail capture and settings.
+	 */
+	public function set_up() {
+		parent::set_up();
+		delete_option( Sesan_Settings::OPTION );
+		reset_phpmailer_instance();
+		add_filter(
+			'wp_mail_from',
+			static function () {
+				return 'site@example.com';
+			}
+		);
+	}
+
+	/**
+	 * Create a post.
+	 *
+	 * @param array $args Overrides.
+	 * @return WP_Post
+	 */
+	private function post( array $args = array() ): WP_Post {
+		kses_remove_filters();
+		$post = self::factory()->post->create_and_get(
+			array_merge(
+				array(
+					'post_title'   => 'Tom &amp; Jerry’s <script>x</script>',
+					'post_content' => 'Body text here.',
+				),
+				$args
+			)
+		);
+		kses_init_filters();
+		return $post;
+	}
+
+	/**
+	 * Create a subscriber.
+	 *
+	 * @return object
+	 */
+	private function sub(): object {
+		static $n = 0;
+		return Sesan_Subscribers::create( 'bob' . ( ++$n ) . '@example.com', 'active' );
+	}
+
+	/**
+	 * Send a notification and return the captured mailer.
+	 *
+	 * @param WP_Post $post Post.
+	 * @param object  $sub  Subscriber.
+	 * @return object
+	 */
+	private function sent( WP_Post $post, object $sub ) {
+		reset_phpmailer_instance();
+		$this->assertTrue( Sesan_Mailer::send_notification( $post, $sub ) );
+		return tests_retrieve_phpmailer_instance();
+	}
+
+	public function test_subject_decodes_entities_and_strips_newlines() {
+		$r = Sesan_Mailer::render_notification( $this->post(), $this->sub() );
+		$this->assertSame( 'New post on Test Blog: Tom & Jerry’s', $r['subject'] );
+
+		update_option( Sesan_Settings::OPTION, array( 'subject' => "Line1\r\nLine2 {post_title}" ) );
+		$r = Sesan_Mailer::render_notification( $this->post( array( 'post_title' => 'T' ) ), $this->sub() );
+		$this->assertSame( 'Line1 Line2 T', $r['subject'] );
+	}
+
+	public function test_html_escapes_once() {
+		$r = Sesan_Mailer::render_notification( $this->post(), $this->sub() );
+		$this->assertStringContainsString( 'Tom &amp; Jerry', $r['html'] );
+		$this->assertStringNotContainsString( '&amp;amp;', $r['html'] );
+		$this->assertStringNotContainsString( '<script>', $r['html'] );
+	}
+
+	public function test_admin_template_markup_is_escaped() {
+		update_option( Sesan_Settings::OPTION, array( 'intro' => '<a href=x>hi</a>' ) );
+		$r = Sesan_Mailer::render_notification( $this->post(), $this->sub() );
+		$this->assertStringContainsString( '&lt;a', $r['html'] );
+		$this->assertStringNotContainsString( '<a href=x>', $r['html'] );
+	}
+
+	public function test_footer_links_present_even_if_footer_emptied() {
+		update_option( Sesan_Settings::OPTION, array( 'footer' => '' ) );
+		$sub = $this->sub();
+		$r   = Sesan_Mailer::render_notification( $this->post(), $sub );
+		$this->assertStringContainsString( esc_url( Sesan_Links::url( 'unsubscribe', $sub ) ), $r['html'] );
+		$this->assertStringContainsString( esc_url( Sesan_Links::url( 'manage', $sub ) ), $r['html'] );
+	}
+
+	public function test_list_unsubscribe_headers() {
+		$sub  = $this->sub();
+		$mail = $this->sent( $this->post(), $sub );
+		$raw  = mb_decode_mimeheader( $mail->get_sent()->header );
+		$this->assertStringContainsString( 'List-Unsubscribe: <' . Sesan_Links::url( 'unsubscribe', $sub ) . '>', $raw );
+		$this->assertStringContainsString( 'List-Unsubscribe-Post: List-Unsubscribe=One-Click', $raw );
+	}
+
+	public function test_multipart_alt_body_set() {
+		$post   = $this->post();
+		$before = count( $GLOBALS['wp_filter']['phpmailer_init']->callbacks[10] ?? array() );
+		$mail   = $this->sent( $post, $this->sub() );
+		$this->assertStringContainsString( get_permalink( $post ), $mail->AltBody );
+		$this->assertStringContainsString( 'Tom & Jerry’s', $mail->AltBody );
+		$this->assertSame( $before, count( $GLOBALS['wp_filter']['phpmailer_init']->callbacks[10] ?? array() ) );
+	}
+
+	public function test_postal_address_shown_only_when_set() {
+		$r = Sesan_Mailer::render_notification( $this->post(), $this->sub() );
+		$this->assertStringNotContainsString( '1 Main St', $r['html'] );
+		update_option( Sesan_Settings::OPTION, array( 'postal_address' => '1 Main St' ) );
+		$r = Sesan_Mailer::render_notification( $this->post(), $this->sub() );
+		$this->assertStringContainsString( '1 Main St', $r['html'] );
+	}
+
+	public function test_confirmation_has_ignore_line_and_no_unsubscribe() {
+		$sub = Sesan_Subscribers::create( 'new@example.com', 'pending' );
+		reset_phpmailer_instance();
+		$this->assertTrue( Sesan_Mailer::send_confirmation( $sub ) );
+		$mail = tests_retrieve_phpmailer_instance();
+		$sent = $mail->get_sent();
+		$this->assertSame( 'Confirm your subscription to Test Blog', $sent->subject );
+		$this->assertStringContainsString( 'ignore this email', $sent->body );
+		$this->assertStringNotContainsString( 'Unsubscribe', $sent->body );
+		$this->assertStringNotContainsString( 'List-Unsubscribe', $sent->header );
+		$this->assertStringContainsString( 'sesan_action=confirm', $mail->AltBody );
+	}
+
+	public function test_change_confirmation_goes_to_new_address() {
+		$sub = $this->sub();
+		reset_phpmailer_instance();
+		$this->assertTrue( Sesan_Mailer::send_change_confirmation( $sub, 'new@example.com' ) );
+		$sent = tests_retrieve_phpmailer_instance()->get_sent();
+		$this->assertSame( 'new@example.com', $sent->to[0][0] );
+		$this->assertSame( 'Confirm your new email address for Test Blog', $sent->subject );
+		$this->assertStringContainsString( 'sesan_action=change', $sent->body );
+	}
+
+	public function test_send_notification_returns_error_on_failure() {
+		$filter = static function () {
+			do_action( 'wp_mail_failed', new WP_Error( 'x', 'boom' ) );
+			return false;
+		};
+		$before = count( $GLOBALS['wp_filter']['wp_mail_failed']->callbacks[10] ?? array() );
+		add_filter( 'pre_wp_mail', $filter );
+		$result = Sesan_Mailer::send_notification( $this->post(), $this->sub() );
+		remove_filter( 'pre_wp_mail', $filter );
+		$this->assertSame( 'boom', $result );
+		$this->assertSame( $before, count( $GLOBALS['wp_filter']['wp_mail_failed']->callbacks[10] ?? array() ) );
+	}
+
+	public function test_send_test_without_posts_uses_dummy() {
+		reset_phpmailer_instance();
+		$this->assertTrue( Sesan_Mailer::send_test( 'admin@example.com' ) );
+		$this->assertSame( 'admin@example.com', tests_retrieve_phpmailer_instance()->get_sent()->to[0][0] );
+	}
+}
