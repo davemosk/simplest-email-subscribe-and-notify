@@ -103,8 +103,19 @@ class Sesan_Test_Mailer extends WP_UnitTestCase {
 
 	public function test_list_unsubscribe_headers() {
 		$sub  = $this->sub();
+		// PHPMailer only leaves custom headers unencoded when the value fits its
+		// line limit, which in 'mail' mode is ~47 characters. Simulate an SMTP
+		// plugin (smtp mode, 998-character limit) so the raw header is testable.
+		$smtp = static function ( $phpmailer ) {
+			$phpmailer->Mailer = 'smtp'; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- PHPMailer property.
+		};
+		add_action( 'phpmailer_init', $smtp );
 		$mail = $this->sent( $this->post(), $sub );
-		$raw  = mb_decode_mimeheader( $mail->get_sent()->header );
+		remove_action( 'phpmailer_init', $smtp );
+		$raw = $mail->get_sent()->header;
+		$this->assertStringContainsString( 'List-Unsubscribe: <http', $raw );
+		$this->assertSame( 1, preg_match( '/^List-Unsubscribe: .*$/m', $raw, $line ) );
+		$this->assertStringNotContainsString( '=?', $line[0] );
 		$this->assertStringContainsString( 'List-Unsubscribe: <' . Sesan_Links::url( 'unsubscribe', $sub ) . '>', $raw );
 		$this->assertStringContainsString( 'List-Unsubscribe-Post: List-Unsubscribe=One-Click', $raw );
 	}
