@@ -97,11 +97,11 @@ class Sesan_Test_Settings extends WP_UnitTestCase {
 	}
 
 	public function test_post_body_sanitize() {
-		$this->assertSame( 'excerpt', Sesan_Settings::defaults()['post_body'] );
+		$this->assertSame( 'more', Sesan_Settings::defaults()['post_body'] );
 		foreach ( array( 'excerpt', 'more', 'full' ) as $v ) {
 			$this->assertSame( $v, Sesan_Settings::sanitize( array( 'post_body' => $v ) )['post_body'] );
 		}
-		$this->assertSame( 'excerpt', Sesan_Settings::sanitize( array( 'post_body' => 'bogus' ) )['post_body'] );
+		$this->assertSame( 'more', Sesan_Settings::sanitize( array( 'post_body' => 'bogus' ) )['post_body'] );
 	}
 
 	public function test_sanitize_from_and_reply_to() {

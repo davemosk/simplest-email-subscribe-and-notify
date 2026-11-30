@@ -382,8 +382,21 @@ class Sesan_Test_Mailer extends WP_UnitTestCase {
 			. "<!-- wp:paragraph -->\n<p>[gallery ids=\"1\"]The end&nbsp;&nbsp;here.</p>\n<!-- /wp:paragraph -->";
 	}
 
-	public function test_post_body_defaults_to_excerpt() {
-		$this->assertSame( 'excerpt', Sesan_Settings::get( 'post_body' ) );
+	public function test_post_body_defaults_to_up_to_more() {
+		$this->assertSame( 'more', Sesan_Settings::get( 'post_body' ) );
+		$post = $this->post(
+			array(
+				'post_excerpt' => 'Hand-written excerpt.',
+				'post_content' => $this->block_content(),
+			)
+		);
+		$r    = Sesan_Mailer::render_notification( $post, $this->sub() );
+		$this->assertStringContainsString( '>Big &amp; bold</p>', $r['html'] );
+		$this->assertStringNotContainsString( 'After the fold', $r['html'] );
+	}
+
+	public function test_post_body_excerpt_ignores_content() {
+		update_option( Sesan_Settings::OPTION, array( 'post_body' => 'excerpt' ) );
 		$post = $this->post(
 			array(
 				'post_excerpt' => 'Hand-written excerpt.',

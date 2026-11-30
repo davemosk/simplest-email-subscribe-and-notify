@@ -37,7 +37,7 @@ class Sesan_Settings {
 			'subject'              => __( 'New post on {site_name}: {post_title}', 'simplest-email-subscribe-and-notify' ),
 			/* translators: Default email intro. Keep {site_name} exactly as it is. */
 			'intro'                => __( 'A new post has been published on {site_name}.', 'simplest-email-subscribe-and-notify' ),
-			'post_body'            => 'excerpt',
+			'post_body'            => 'more',
 			'button_label'         => __( 'Read the post', 'simplest-email-subscribe-and-notify' ),
 			'signoff'              => '',
 			/* translators: Default email footer. Keep {site_name} exactly as it is. */

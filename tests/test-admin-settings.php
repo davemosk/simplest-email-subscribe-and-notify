@@ -179,6 +179,7 @@ class Sesan_Test_Admin_Settings extends WP_UnitTestCase {
 			$this->assertStringContainsString( 'type="radio" name="sesan_settings[post_body]" value="' . $v . '"', $html );
 		}
 		$this->assertMatchesRegularExpression( '/value="more" checked/', $html );
+		$this->assertStringContainsString( '(or the excerpt if the post has none)', $html );
 		$pos = strpos( $html, 'name="sesan_settings[post_body]"' );
 		$this->assertGreaterThan( strpos( $html, 'id="sesan_intro"' ), $pos );
 		$this->assertLessThan( strpos( $html, 'id="sesan_button_label"' ), $pos );

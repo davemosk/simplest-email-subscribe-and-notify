@@ -348,7 +348,7 @@ class Sesan_Admin_Settings {
 		$current = (string) Sesan_Settings::get( 'post_body' );
 		$options = array(
 			'excerpt' => __( 'Excerpt', 'simplest-email-subscribe-and-notify' ),
-			'more'    => __( 'Everything up to the "More" block (the excerpt if the post has none)', 'simplest-email-subscribe-and-notify' ),
+			'more'    => __( 'Everything up to the "More" block (or the excerpt if the post has none)', 'simplest-email-subscribe-and-notify' ),
 			'full'    => __( 'Entire post', 'simplest-email-subscribe-and-notify' ),
 		);
 		echo '<fieldset>';
