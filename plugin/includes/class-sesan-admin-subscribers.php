@@ -67,22 +67,28 @@ class Sesan_Admin_Subscribers {
 	 *
 	 * @param string $email        Address.
 	 * @param bool   $skip_confirm Already consented: create (or activate a pending row) as active, send nothing.
+	 * @param string $first_name   Optional first name.
+	 * @param string $last_name    Optional last name.
 	 * @return string added|invited|invite_failed|exists|invalid
 	 */
-	public static function add( string $email, bool $skip_confirm ): string {
+	public static function add( string $email, bool $skip_confirm, string $first_name = '', string $last_name = '' ): string {
 		$email = Sesan_Subscribers::normalize_email( $email );
 		if ( '' === $email || ! is_email( $email ) ) {
 			return 'invalid';
 		}
 		$existing = Sesan_Subscribers::find_by_email( $email );
 		if ( $existing ) {
+			// Fill only name fields that are given and currently empty.
+			$first = '' === $existing->first_name && '' !== Sesan_Subscribers::normalize_name( $first_name ) ? $first_name : null;
+			$last  = '' === $existing->last_name && '' !== Sesan_Subscribers::normalize_name( $last_name ) ? $last_name : null;
+			Sesan_Subscribers::set_names( (int) $existing->id, $first, $last );
 			if ( $skip_confirm && 'pending' === $existing->status ) {
 				Sesan_Subscribers::activate( (int) $existing->id );
 				return 'added';
 			}
 			return 'exists';
 		}
-		$sub = Sesan_Subscribers::create( $email, $skip_confirm ? 'active' : 'pending' );
+		$sub = Sesan_Subscribers::create( $email, $skip_confirm ? 'active' : 'pending', $first_name, $last_name );
 		if ( ! $sub ) {
 			return 'exists';
 		}
@@ -150,8 +156,10 @@ class Sesan_Admin_Subscribers {
 		self::require_cap();
 		check_admin_referer( 'sesan_add_subscriber' );
 		$email = isset( $_POST['email'] ) ? sanitize_text_field( wp_unslash( $_POST['email'] ) ) : '';
+		$first = isset( $_POST['first_name'] ) ? sanitize_text_field( wp_unslash( $_POST['first_name'] ) ) : '';
+		$last  = isset( $_POST['last_name'] ) ? sanitize_text_field( wp_unslash( $_POST['last_name'] ) ) : '';
 		$skip  = ! empty( $_POST['skip'] );
-		self::back( self::add( $email, $skip ) );
+		self::back( self::add( $email, $skip, $first, $last ) );
 	}
 
 	/**
@@ -237,6 +245,10 @@ class Sesan_Admin_Subscribers {
 		wp_nonce_field( 'sesan_add_subscriber' );
 		echo '<p><label for="sesan_add_email" class="screen-reader-text">' . esc_html__( 'Email address', 'simplest-email-subscribe-and-notify' ) . '</label>';
 		echo '<input type="email" id="sesan_add_email" name="email" class="regular-text" required placeholder="' . esc_attr__( 'name@example.com', 'simplest-email-subscribe-and-notify' ) . '" /> ';
+		echo '<label for="sesan_add_first_name" class="screen-reader-text">' . esc_html__( 'First name', 'simplest-email-subscribe-and-notify' ) . '</label>';
+		echo '<input type="text" id="sesan_add_first_name" name="first_name" maxlength="100" placeholder="' . esc_attr__( 'First name (optional)', 'simplest-email-subscribe-and-notify' ) . '" /> ';
+		echo '<label for="sesan_add_last_name" class="screen-reader-text">' . esc_html__( 'Last name', 'simplest-email-subscribe-and-notify' ) . '</label>';
+		echo '<input type="text" id="sesan_add_last_name" name="last_name" maxlength="100" placeholder="' . esc_attr__( 'Last name (optional)', 'simplest-email-subscribe-and-notify' ) . '" /> ';
 		echo '<label><input type="checkbox" name="skip" value="1" /> ' . esc_html__( 'Already consented — skip confirmation', 'simplest-email-subscribe-and-notify' ) . '</label></p>';
 		submit_button( __( 'Add subscriber', 'simplest-email-subscribe-and-notify' ), 'secondary', 'submit', false );
 		echo '</form>';

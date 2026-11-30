@@ -116,6 +116,7 @@ class Sesan_Signup {
 	public static function render_form( array $atts = array() ): string { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- Reserved for shortcode attributes.
 		++self::$instance;
 		$id        = 'sesan-email-' . self::$instance;
+		$name_id   = 'sesan-first-name-' . self::$instance;
 		$turnstile = Sesan_Guard::turnstile_enabled();
 
 		wp_enqueue_script( 'sesan-signup', SESAN_URL . 'assets/signup.js', array(), SESAN_VERSION, array( 'strategy' => 'defer' ) );
@@ -138,6 +139,12 @@ class Sesan_Signup {
 			<input type="hidden" name="action" value="sesan_subscribe" />
 			<input type="hidden" name="redirect_to" value="<?php echo esc_url( self::current_url() ); ?>" />
 			<input type="hidden" name="sesan_t" value="" />
+			<?php if ( Sesan_Settings::get( 'ask_first_name' ) ) : ?>
+				<p>
+					<label for="<?php echo esc_attr( $name_id ); ?>"><?php esc_html_e( 'First name (optional)', 'simplest-email-subscribe-and-notify' ); ?></label>
+					<input type="text" id="<?php echo esc_attr( $name_id ); ?>" name="first_name" maxlength="100" autocomplete="given-name" />
+				</p>
+			<?php endif; ?>
 			<p>
 				<label for="<?php echo esc_attr( $id ); ?>"><?php esc_html_e( 'Email address', 'simplest-email-subscribe-and-notify' ); ?></label>
 				<input type="email" id="<?php echo esc_attr( $id ); ?>" name="email" required autocomplete="email" />
@@ -183,9 +190,10 @@ class Sesan_Signup {
 			return 'limited';
 		}
 
+		$first    = Sesan_Settings::get( 'ask_first_name' ) ? Sesan_Subscribers::normalize_name( $get( 'first_name' ) ) : '';
 		$existing = Sesan_Subscribers::find_by_email( $email );
 		if ( null === $existing ) {
-			$sub = Sesan_Subscribers::create( $email, 'pending' );
+			$sub = Sesan_Subscribers::create( $email, 'pending', $first );
 			if ( null === $sub ) {
 				return 'noop';
 			}
@@ -195,6 +203,9 @@ class Sesan_Signup {
 		if ( 'pending' === $existing->status ) {
 			if ( ! Sesan_Guard::allow( 'confirm', $email, 3, DAY_IN_SECONDS ) ) {
 				return 'capped';
+			}
+			if ( '' !== $first ) {
+				Sesan_Subscribers::set_names( (int) $existing->id, $first, null );
 			}
 			Sesan_Mailer::schedule_confirmation( $existing );
 			return 'resent';

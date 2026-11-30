@@ -312,4 +312,56 @@ class Sesan_Test_Admin_Subscribers extends WP_UnitTestCase {
 		$this->assertNull( Sesan_Subscribers::find( (int) $a->id ) );
 		$this->assertNull( Sesan_Subscribers::find( (int) $b->id ) );
 	}
+
+	/**
+	 * Names given on add are stored.
+	 */
+	public function test_admin_add_with_names() {
+		$this->assertSame( 'added', Sesan_Admin_Subscribers::add( 'n@example.com', true, 'Ann', 'Lee' ) );
+		$sub = Sesan_Subscribers::find_by_email( 'n@example.com' );
+		$this->assertSame( 'Ann', $sub->first_name );
+		$this->assertSame( 'Lee', $sub->last_name );
+	}
+
+	/**
+	 * Existing rows only get empty names filled.
+	 */
+	public function test_admin_add_existing_fills_empty_names_only() {
+		Sesan_Subscribers::create( 'e@example.com', 'active', 'Keep', '' );
+		$this->assertSame( 'exists', Sesan_Admin_Subscribers::add( 'e@example.com', false, 'Other', 'Fill' ) );
+		$sub = Sesan_Subscribers::find_by_email( 'e@example.com' );
+		$this->assertSame( 'Keep', $sub->first_name );
+		$this->assertSame( 'Fill', $sub->last_name );
+
+		Sesan_Subscribers::create( 'p@example.com', 'pending' );
+		$this->assertSame( 'added', Sesan_Admin_Subscribers::add( 'p@example.com', true, 'Pat', '' ) );
+		$sub = Sesan_Subscribers::find_by_email( 'p@example.com' );
+		$this->assertSame( 'active', $sub->status );
+		$this->assertSame( 'Pat', $sub->first_name );
+	}
+
+	/**
+	 * Name column escapes, shows a dash when empty, and search covers names.
+	 */
+	public function test_list_table_name_column_escaped() {
+		Sesan_Subscribers::create( 'x@example.com', 'active', '<script>a</script>', 'Zed' );
+		Sesan_Subscribers::create( 'y@example.com', 'active' );
+		$this->be_admin();
+		set_current_screen( 'toplevel_page_sesan-subscribers' );
+		$_REQUEST['s'] = '';
+		$table         = Sesan_Admin_Subscribers::list_table();
+		$table->prepare_items();
+		ob_start();
+		$table->display();
+		$html = (string) ob_get_clean();
+		$this->assertStringNotContainsString( '<script>a', $html );
+		$this->assertStringContainsString( 'Zed', $html );
+		$this->assertStringContainsString( '&mdash;', $html );
+
+		$_REQUEST['s'] = 'Zed';
+		$table         = Sesan_Admin_Subscribers::list_table();
+		$table->prepare_items();
+		$this->assertCount( 1, $table->items );
+		unset( $_REQUEST['s'] );
+	}
 }

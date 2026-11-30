@@ -382,4 +382,60 @@ class Sesan_Test_Signup extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'wp-block-sesan-subscribe', $html );
 		$this->assertStringContainsString( 'name="website"', $html );
 	}
+
+	/**
+	 * A posted first name is stored on a new subscriber.
+	 */
+	public function test_signup_stores_first_name() {
+		$email = $this->email();
+		$this->assertSame( 'created', Sesan_Signup::process( array( 'email' => $email, 'first_name' => '  Ann ' ), $this->ip() ) );
+		$this->assertSame( 'Ann', Sesan_Subscribers::find_by_email( $email )->first_name );
+	}
+
+	/**
+	 * The field renders only when the setting is on, and is ignored when off.
+	 */
+	public function test_signup_field_hidden_when_setting_off() {
+		$html  = Sesan_Signup::render_form();
+		$html2 = Sesan_Signup::render_form();
+		$this->assertStringContainsString( 'name="first_name"', $html );
+		$this->assertStringContainsString( 'autocomplete="given-name"', $html );
+		$this->assertStringContainsString( 'maxlength="100"', $html );
+		$this->assertStringContainsString( 'First name (optional)', $html );
+		preg_match( '/id="(sesan-first-name-[^"]+)"/', $html, $m1 );
+		preg_match( '/id="(sesan-first-name-[^"]+)"/', $html2, $m2 );
+		$this->assertNotSame( $m1[1], $m2[1] );
+		$this->assertLessThan( strpos( $html, 'name="email"' ), strpos( $html, 'name="first_name"' ) );
+
+		update_option( Sesan_Settings::OPTION, array( 'ask_first_name' => false ) );
+		$this->assertStringNotContainsString( 'name="first_name"', Sesan_Signup::render_form() );
+		$email = $this->email();
+		Sesan_Signup::process( array( 'email' => $email, 'first_name' => 'Ann' ), $this->ip() );
+		$this->assertSame( '', Sesan_Subscribers::find_by_email( $email )->first_name );
+	}
+
+	/**
+	 * An active address keeps its name and gets the same redirect.
+	 */
+	public function test_signup_active_address_name_unchanged_and_same_redirect() {
+		$email = $this->email();
+		Sesan_Subscribers::create( $email, 'active', 'Orig' );
+		$back = home_url( '/blog/' );
+		$a    = $this->post( array( 'email' => $email, 'first_name' => 'Evil', 'redirect_to' => $back ) );
+		$b    = $this->post( array( 'email' => $this->email(), 'first_name' => 'New', 'redirect_to' => $back ) );
+		$this->assertSame( $b, $a );
+		$this->assertSame( 'Orig', Sesan_Subscribers::find_by_email( $email )->first_name );
+	}
+
+	/**
+	 * A pending resend updates the name only when one is given.
+	 */
+	public function test_pending_resend_updates_name_only_when_given() {
+		$email = $this->email();
+		Sesan_Subscribers::create( $email, 'pending', 'Old' );
+		$this->assertSame( 'resent', Sesan_Signup::process( array( 'email' => $email, 'first_name' => '' ), $this->ip() ) );
+		$this->assertSame( 'Old', Sesan_Subscribers::find_by_email( $email )->first_name );
+		$this->assertSame( 'resent', Sesan_Signup::process( array( 'email' => $email, 'first_name' => 'Newer' ), $this->ip() ) );
+		$this->assertSame( 'Newer', Sesan_Subscribers::find_by_email( $email )->first_name );
+	}
 }

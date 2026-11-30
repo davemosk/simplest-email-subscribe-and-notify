@@ -57,6 +57,7 @@ class Sesan_Subscribers_List_Table extends WP_List_Table {
 		return array(
 			'cb'         => '<input type="checkbox" />',
 			'email'      => __( 'Email', 'simplest-email-subscribe-and-notify' ),
+			'name'       => __( 'Name', 'simplest-email-subscribe-and-notify' ),
 			'status'     => __( 'Status', 'simplest-email-subscribe-and-notify' ),
 			'created_at' => __( 'Subscribed', 'simplest-email-subscribe-and-notify' ),
 		);
@@ -180,6 +181,17 @@ class Sesan_Subscribers_List_Table extends WP_List_Table {
 				'delete' => '<a href="' . esc_url( $url ) . '">' . esc_html__( 'Delete', 'simplest-email-subscribe-and-notify' ) . '</a>',
 			)
 		);
+	}
+
+	/**
+	 * Name column: first and last name, or a dash.
+	 *
+	 * @param object $item Row.
+	 * @return string
+	 */
+	protected function column_name( $item ) {
+		$name = trim( $item->first_name . ' ' . $item->last_name );
+		return '' === $name ? '&mdash;' : esc_html( $name );
 	}
 
 	/**

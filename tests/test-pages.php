@@ -386,4 +386,36 @@ class Sesan_Test_Pages extends WP_UnitTestCase {
 			$this->assertContains( $v, $vars );
 		}
 	}
+
+	public function test_manage_name_post_updates() {
+		$sub = Sesan_Subscribers::create( $this->email(), 'active', 'Old' );
+		$url = Sesan_Links::url( 'manage', $sub );
+		$r   = $this->go( 'POST', $url, array( 'op' => 'name', 'first_name' => ' <b>Ann</b> ' ) );
+		$this->assertSame( 200, $r['status'] );
+		$this->assertStringContainsString( 'Your name has been updated.', $r['body'] );
+		$this->assertSame( 'Ann', $this->row( $sub->id )->first_name );
+
+		$view = $this->go( 'GET', $url );
+		$this->assertStringContainsString( 'Your first name', $view['body'] );
+		$this->assertStringContainsString( 'name="first_name"', $view['body'] );
+		$this->assertStringContainsString( 'value="Ann"', $view['body'] );
+		$this->assertStringContainsString( 'maxlength="100"', $view['body'] );
+
+		$this->go( 'POST', $url, array( 'op' => 'name', 'first_name' => '' ) );
+		$this->assertSame( '', $this->row( $sub->id )->first_name );
+	}
+
+	public function test_manage_name_get_never_mutates() {
+		$sub = Sesan_Subscribers::create( $this->email(), 'active', 'Keep' );
+		$this->go( 'GET', Sesan_Links::url( 'manage', $sub ) . '&op=name&first_name=X' );
+		$this->assertSame( 'Keep', $this->row( $sub->id )->first_name );
+	}
+
+	public function test_unsubscribe_signed_url_cannot_change_name() {
+		$sub = Sesan_Subscribers::create( $this->email(), 'active', 'Keep' );
+		$this->go( 'POST', Sesan_Links::url( 'confirm', $sub ), array( 'op' => 'name', 'first_name' => 'X' ) );
+		$this->assertSame( 'Keep', $this->row( $sub->id )->first_name );
+		$this->go( 'POST', Sesan_Links::url( 'unsubscribe', $sub ), array( 'op' => 'name', 'first_name' => 'X' ) );
+		$this->assertNull( $this->row( $sub->id ) );
+	}
 }
