@@ -99,8 +99,8 @@ class Sesan_Admin_Settings {
 
 		add_settings_section( 'sesan_email', __( 'Email', 'simplest-email-subscribe-and-notify' ), array( __CLASS__, 'section_email' ), self::SLUG );
 		$text = array(
-			'greeting'       => array( __( 'Greeting', 'simplest-email-subscribe-and-notify' ), false ),
 			'subject'        => array( __( 'Subject', 'simplest-email-subscribe-and-notify' ), false ),
+			'greeting'       => array( __( 'Greeting', 'simplest-email-subscribe-and-notify' ), false ),
 			'intro'          => array( __( 'Intro', 'simplest-email-subscribe-and-notify' ), true ),
 			'button_label'   => array( __( 'Button label', 'simplest-email-subscribe-and-notify' ), false ),
 			'signoff'        => array( __( 'Signoff', 'simplest-email-subscribe-and-notify' ), true ),

@@ -167,6 +167,11 @@ class Sesan_Test_Admin_Settings extends WP_UnitTestCase {
 		$this->assertStringContainsString( '<code>{first_name}</code>', $html );
 	}
 
+	public function test_subject_field_comes_before_greeting() {
+		$html = $this->render();
+		$this->assertLessThan( strpos( $html, 'id="sesan_greeting"' ), strpos( $html, 'id="sesan_subject"' ) );
+	}
+
 	public function test_settings_page_renders_signoff_textarea() {
 		$html = $this->render();
 		$this->assertMatchesRegularExpression( '/<textarea id="sesan_signoff" name="sesan_settings\[signoff\]"[^>]*><\/textarea>/', $html );
