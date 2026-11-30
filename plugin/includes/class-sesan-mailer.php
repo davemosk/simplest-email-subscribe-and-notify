@@ -37,7 +37,8 @@ class Sesan_Mailer {
 		if ( '' !== trim( (string) $post->post_excerpt ) ) {
 			$excerpt = self::clean( (string) $post->post_excerpt );
 		} else {
-			$excerpt = wp_trim_words( wp_strip_all_tags( strip_shortcodes( (string) $post->post_content ) ), 55 );
+			// Plain text from here on: the HTML part escapes it exactly once.
+			$excerpt = html_entity_decode( wp_trim_words( wp_strip_all_tags( strip_shortcodes( (string) $post->post_content ) ), 55, '…' ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 		}
 		$permalink = $post->ID ? get_permalink( $post ) : '';
 
@@ -171,11 +172,12 @@ class Sesan_Mailer {
 	/**
 	 * The usable sendmail command for the given settings, or ''.
 	 *
-	 * @param string $path     The sendmail_path ini value.
-	 * @param string $disabled The disable_functions ini value.
+	 * @param string $path         The sendmail_path ini value.
+	 * @param string $disabled     The disable_functions ini value.
+	 * @param string $open_basedir The open_basedir ini value.
 	 * @return string
 	 */
-	public static function detect_sendmail_path( string $path, string $disabled ): string {
+	public static function detect_sendmail_path( string $path, string $disabled, string $open_basedir = '' ): string {
 		$path = trim( $path );
 		if ( '' === $path || ! function_exists( 'popen' ) ) {
 			return '';
@@ -184,7 +186,29 @@ class Sesan_Mailer {
 			return '';
 		}
 		$program = preg_split( '/\s+/', $path )[0];
+		if ( '' !== trim( $open_basedir ) && ! self::inside_open_basedir( dirname( $program ), $open_basedir ) ) {
+			// is_executable() would warn; the binary is out of reach anyway.
+			return '';
+		}
 		return is_executable( $program ) ? $path : '';
+	}
+
+	/**
+	 * Whether a directory is inside one of the open_basedir entries.
+	 *
+	 * @param string $dir          Absolute directory.
+	 * @param string $open_basedir The open_basedir ini value.
+	 * @return bool
+	 */
+	private static function inside_open_basedir( string $dir, string $open_basedir ): bool {
+		$dir = rtrim( $dir, '/' ) . '/';
+		foreach ( explode( PATH_SEPARATOR, $open_basedir ) as $base ) {
+			$base = trim( $base );
+			if ( '' !== $base && str_starts_with( $dir, rtrim( $base, '/' ) . '/' ) ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -200,7 +224,7 @@ class Sesan_Mailer {
 		}
 		$path = (string) apply_filters(
 			'sesan_sendmail_path',
-			self::detect_sendmail_path( (string) ini_get( 'sendmail_path' ), (string) ini_get( 'disable_functions' ) )
+			self::detect_sendmail_path( (string) ini_get( 'sendmail_path' ), (string) ini_get( 'disable_functions' ), (string) ini_get( 'open_basedir' ) )
 		);
 		if ( '' === $path ) {
 			return;

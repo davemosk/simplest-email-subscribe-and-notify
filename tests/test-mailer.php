@@ -235,6 +235,35 @@ class Sesan_Test_Mailer extends WP_UnitTestCase {
 		$this->assertSame( '/usr/sbin/sendmail -t -i', Sesan_Mailer::detect_sendmail_path( '/usr/sbin/sendmail -t -i', 'exec,popenx,system' ) );
 	}
 
+	public function test_detect_sendmail_path_respects_open_basedir() {
+		$path = '/usr/sbin/sendmail -t -i';
+		$this->assertSame( '', Sesan_Mailer::detect_sendmail_path( $path, '', '/var/www' . PATH_SEPARATOR . '/tmp' ) );
+		$this->assertSame( '', Sesan_Mailer::detect_sendmail_path( $path, '', '/usr/sb' ) );
+		$this->assertSame( $path, Sesan_Mailer::detect_sendmail_path( $path, '', '/var/www' . PATH_SEPARATOR . '/usr/sbin' ) );
+		$this->assertSame( $path, Sesan_Mailer::detect_sendmail_path( $path, '', '/usr/' ) );
+		$this->assertSame( $path, Sesan_Mailer::detect_sendmail_path( $path, '', '' ) );
+	}
+
+	public function test_auto_excerpt_text_has_no_raw_entities() {
+		$words = str_repeat( 'word ', 60 );
+		$post  = $this->post(
+			array(
+				'post_title'   => 'T',
+				'post_excerpt' => '',
+				'post_content' => 'Tom &amp; Jerry &quot;quoted&quot; ' . $words,
+			)
+		);
+		$r     = Sesan_Mailer::render_notification( $post, $this->sub() );
+		$this->assertStringContainsString( 'Tom & Jerry "quoted"', $r['text'] );
+		$this->assertStringContainsString( '…', $r['text'] );
+		$this->assertStringNotContainsString( '&amp;', $r['text'] );
+		$this->assertStringNotContainsString( '&hellip;', $r['text'] );
+		$this->assertStringNotContainsString( '&quot;', $r['text'] );
+		$this->assertStringContainsString( 'Tom &amp; Jerry', $r['html'] );
+		$this->assertStringNotContainsString( '&amp;amp;', $r['html'] );
+		$this->assertStringNotContainsString( '&amp;hellip;', $r['html'] );
+	}
+
 	public function test_list_unsubscribe_unencoded_in_default_mail_mode() {
 		$this->force_sendmail_path( '/usr/sbin/sendmail -t -i' );
 		$sub  = $this->sub();
