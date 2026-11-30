@@ -45,7 +45,7 @@ class Sesan_Signup {
 		wp_register_script(
 			'sesan-subscribe-editor',
 			SESAN_URL . 'blocks/subscribe/editor.js',
-			array( 'wp-blocks', 'wp-element', 'wp-server-side-render', 'wp-i18n' ),
+			array( 'wp-blocks', 'wp-block-editor', 'wp-element', 'wp-server-side-render', 'wp-i18n' ),
 			SESAN_VERSION,
 			true
 		);
@@ -91,15 +91,20 @@ class Sesan_Signup {
 	}
 
 	/**
-	 * Current request URL (path and query only, on this site).
+	 * Current request URL: home scheme, host and port plus the request URI.
 	 *
 	 * @return string
 	 */
 	private static function current_url(): string {
-		$uri = isset( $_SERVER['REQUEST_URI'] ) && is_string( $_SERVER['REQUEST_URI'] )
-			? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) )
+		$home = wp_parse_url( home_url( '/' ) );
+		$uri  = isset( $_SERVER['REQUEST_URI'] ) && is_string( $_SERVER['REQUEST_URI'] )
+			? esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) )
 			: '/';
-		return remove_query_arg( 'sesan_subscribed', home_url( $uri ) );
+		if ( '' === $uri || '/' !== $uri[0] ) {
+			$uri = '/';
+		}
+		$base = ( $home['scheme'] ?? 'http' ) . '://' . ( $home['host'] ?? '' ) . ( isset( $home['port'] ) ? ':' . $home['port'] : '' );
+		return remove_query_arg( 'sesan_subscribed', $base . $uri );
 	}
 
 	/**

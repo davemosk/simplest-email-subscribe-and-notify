@@ -255,4 +255,50 @@ class Sesan_Test_Signup extends WP_UnitTestCase {
 		$this->assertArrayHasKey( 'token', $res->get_data() );
 		$this->assertSame( 'no-store', $res->get_headers()['Cache-Control'] );
 	}
+
+	/**
+	 * Extract redirect_to from rendered form.
+	 *
+	 * @param string $html Form HTML.
+	 * @return string
+	 */
+	private function redirect_value( string $html ): string {
+		preg_match( '/name="redirect_to" value="([^"]*)"/', $html, $m );
+		return html_entity_decode( $m[1] ?? '' );
+	}
+
+	/**
+	 * Subdirectory installs do not double the site path.
+	 */
+	public function test_redirect_to_on_subdirectory_install() {
+		add_filter(
+			'home_url',
+			static function () {
+				return 'http://example.org:8080/site2';
+			}
+		);
+		$_SERVER['REQUEST_URI'] = '/site2/page/?a=1';
+		$html                   = Sesan_Signup::render_form();
+		$_SERVER['REQUEST_URI'] = '/';
+		$this->assertSame( 'http://example.org:8080/site2/page/?a=1', $this->redirect_value( $html ) );
+	}
+
+	/**
+	 * Percent-encoded paths survive.
+	 */
+	public function test_redirect_to_keeps_percent_encoding() {
+		$_SERVER['REQUEST_URI'] = '/%e6%97%a5/?q=%E6%97%A5';
+		$html                   = Sesan_Signup::render_form();
+		$_SERVER['REQUEST_URI'] = '/';
+		$this->assertStringContainsString( '/%e6%97%a5/?q=%E6%97%A5', $this->redirect_value( $html ) );
+	}
+
+	/**
+	 * Block output carries wrapper attributes.
+	 */
+	public function test_block_render_has_wrapper_class() {
+		$html = do_blocks( '<!-- wp:sesan/subscribe /-->' );
+		$this->assertStringContainsString( 'wp-block-sesan-subscribe', $html );
+		$this->assertStringContainsString( 'name="website"', $html );
+	}
 }

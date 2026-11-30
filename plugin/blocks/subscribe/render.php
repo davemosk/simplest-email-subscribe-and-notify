@@ -11,4 +11,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-echo Sesan_Signup::render_form(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped inside render_form().
+?>
+<div <?php echo get_block_wrapper_attributes(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped by core. ?>>
+	<?php echo Sesan_Signup::render_form(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped inside render_form(). ?>
+</div>
