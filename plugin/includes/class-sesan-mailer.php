@@ -17,6 +17,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Sesan_Mailer {
 
 	/**
+	 * Link colour for the small grey footer text.
+	 */
+	const FOOTER_LINK_STYLE = 'color:#666666;';
+
+	/**
 	 * Decode entities and strip tags from a title-like string.
 	 *
 	 * @param string $text Text.
@@ -92,6 +97,18 @@ class Sesan_Mailer {
 	}
 
 	/**
+	 * The site name and home URL, as placeholder values.
+	 *
+	 * @return array
+	 */
+	private static function site_vars(): array {
+		return array(
+			'site_name' => self::clean( (string) get_bloginfo( 'name' ) ),
+			'site_url'  => home_url( '/' ),
+		);
+	}
+
+	/**
 	 * Raw placeholder values for a post and subscriber.
 	 *
 	 * @param WP_Post $post Post.
@@ -109,6 +126,7 @@ class Sesan_Mailer {
 
 		return array(
 			'site_name'       => self::clean( (string) get_bloginfo( 'name' ) ),
+			'site_url'        => home_url( '/' ),
 			'first_name'      => (string) ( $sub->first_name ?? '' ),
 			'post_title'      => self::clean( get_the_title( $post ) ),
 			'post_url'        => $permalink ? $permalink : '#',
@@ -137,25 +155,34 @@ class Sesan_Mailer {
 	/**
 	 * Replace {tokens} in a template. Unknown tokens are left alone.
 	 *
-	 * @param string $template Template text.
-	 * @param array  $vars     Raw values.
-	 * @param string $context  'html' or 'text'.
+	 * In 'html', {site_name} links to site_url when both are set;
+	 * 'html_nolink' is for text that is already inside a link.
+	 *
+	 * @param string $template   Template text.
+	 * @param array  $vars       Raw values.
+	 * @param string $context    'html', 'html_nolink' or 'text'.
+	 * @param string $link_style Inline style for the site link, or ''.
 	 * @return string
 	 */
-	public static function fill( string $template, array $vars, string $context ): string {
-		$html = 'html' === $context;
+	public static function fill( string $template, array $vars, string $context, string $link_style = '' ): string {
+		$html = 'text' !== $context;
+		$link = 'html' === $context && '' !== (string) ( $vars['site_name'] ?? '' ) && '' !== (string) ( $vars['site_url'] ?? '' );
 		if ( $html ) {
 			$template = esc_html( $template );
 		}
 		$out = preg_replace_callback(
 			'/\{([a-z_]+)\}/',
-			static function ( $m ) use ( $vars, $html ) {
+			static function ( $m ) use ( $vars, $html, $link, $link_style ) {
 				if ( ! array_key_exists( $m[1], $vars ) ) {
 					return $m[0];
 				}
 				$value = (string) $vars[ $m[1] ];
 				if ( ! $html ) {
 					return $value;
+				}
+				if ( $link && 'site_name' === $m[1] ) {
+					$style = '' !== $link_style ? ' style="' . esc_attr( $link_style ) . '"' : '';
+					return '<a href="' . esc_url( (string) $vars['site_url'] ) . '"' . $style . '>' . esc_html( $value ) . '</a>';
 				}
 				return str_ends_with( $m[1], '_url' ) ? esc_url( $value ) : esc_html( $value );
 			},
@@ -218,12 +245,12 @@ class Sesan_Mailer {
 				'post_title_html'     => esc_html( $vars['post_title'] ),
 				'body_html'           => $body_html,
 				'button_url'          => $vars['post_url'],
-				'button_label_html'   => self::fill( $label, $vars, 'html' ),
+				'button_label_html'   => self::fill( $label, $vars, 'html_nolink' ),
 				'signoff_html'        => self::fill( trim( $signoff ), $vars, 'html' ),
-				'footer_html'         => self::fill( $footer, $vars, 'html' ),
+				'footer_html'         => self::fill( $footer, $vars, 'html', self::FOOTER_LINK_STYLE ),
 				'manage_url'          => $vars['manage_url'],
 				'unsubscribe_url'     => $vars['unsubscribe_url'],
-				'postal_address_html' => self::fill( $postal, $vars, 'html' ),
+				'postal_address_html' => self::fill( $postal, $vars, 'html', self::FOOTER_LINK_STYLE ),
 				'is_confirmation'     => false,
 			)
 		);
@@ -400,7 +427,7 @@ class Sesan_Mailer {
 	 *
 	 * @param string $to       Recipient.
 	 * @param string $subject  Subject.
-	 * @param string $intro    Intro text.
+	 * @param string $intro    Intro text; {site_name} becomes the linked site name.
 	 * @param string $label    Button label.
 	 * @param string $link     Button link.
 	 * @param string $first_name Subscriber first name, or ''.
@@ -408,10 +435,11 @@ class Sesan_Mailer {
 	 */
 	private static function send_confirmation_email( string $to, string $subject, string $intro, string $label, string $link, string $first_name = '' ): bool {
 		$greeting = self::render_greeting( (string) Sesan_Settings::get( 'greeting' ), $first_name );
+		$site     = self::site_vars();
 		$html     = self::template(
 			array(
 				'greeting_html'       => esc_html( $greeting ),
-				'intro_html'          => esc_html( $intro ),
+				'intro_html'          => self::fill( $intro, $site, 'html' ),
 				'post_title_html'     => '',
 				'body_html'           => '',
 				'button_url'          => $link,
@@ -423,7 +451,7 @@ class Sesan_Mailer {
 				'is_confirmation'     => true,
 			)
 		);
-		$text     = ( '' !== $greeting ? $greeting . "\n\n" : '' ) . $intro . "\n\n" . $label . ': ' . $link . "\n\n"
+		$text     = ( '' !== $greeting ? $greeting . "\n\n" : '' ) . self::fill( $intro, $site, 'text' ) . "\n\n" . $label . ': ' . $link . "\n\n"
 			. __( "If you didn't request this, ignore this email — you won't be subscribed.", 'simplest-email-subscribe-and-notify' );
 
 		return true === self::deliver(
@@ -450,7 +478,7 @@ class Sesan_Mailer {
 			/* translators: %s: site name. */
 			sprintf( __( 'Confirm your subscription to %s', 'simplest-email-subscribe-and-notify' ), $site ),
 			/* translators: %s: site name. */
-			sprintf( __( 'Please confirm your subscription to %s.', 'simplest-email-subscribe-and-notify' ), $site ),
+			sprintf( __( 'Please confirm your subscription to %s.', 'simplest-email-subscribe-and-notify' ), '{site_name}' ),
 			__( 'Confirm subscription', 'simplest-email-subscribe-and-notify' ),
 			Sesan_Links::url( 'confirm', $sub ),
 			'' // A name typed at signup is unverified until the person confirms.
@@ -471,7 +499,7 @@ class Sesan_Mailer {
 			/* translators: %s: site name. */
 			sprintf( __( 'Confirm your new email address for %s', 'simplest-email-subscribe-and-notify' ), $site ),
 			/* translators: %s: site name. */
-			sprintf( __( 'Please confirm this as your new email address for %s.', 'simplest-email-subscribe-and-notify' ), $site ),
+			sprintf( __( 'Please confirm this as your new email address for %s.', 'simplest-email-subscribe-and-notify' ), '{site_name}' ),
 			__( 'Confirm new address', 'simplest-email-subscribe-and-notify' ),
 			Sesan_Links::url( 'change', $sub, $new_email ),
 			(string) ( $sub->first_name ?? '' )
@@ -524,12 +552,12 @@ class Sesan_Mailer {
 		$unsub    = Sesan_Links::url( 'unsubscribe', $sub );
 		$greeting = self::render_greeting( (string) Sesan_Settings::get( 'greeting' ), (string) ( $sub->first_name ?? '' ) );
 		/* translators: %s: site name. */
-		$intro = sprintf( __( "You're already subscribed to %s, so nothing has changed. If you didn't just try to subscribe, you can ignore this email.", 'simplest-email-subscribe-and-notify' ), $site );
+		$intro = sprintf( __( "You're already subscribed to %s, so nothing has changed. If you didn't just try to subscribe, you can ignore this email.", 'simplest-email-subscribe-and-notify' ), '{site_name}' );
 		$label = __( 'Manage your subscription', 'simplest-email-subscribe-and-notify' );
 		$html  = self::template(
 			array(
 				'greeting_html'       => esc_html( $greeting ),
-				'intro_html'          => esc_html( $intro ),
+				'intro_html'          => self::fill( $intro, self::site_vars(), 'html' ),
 				'post_title_html'     => '',
 				'body_html'           => '',
 				'button_url'          => $manage,
@@ -541,7 +569,7 @@ class Sesan_Mailer {
 				'is_confirmation'     => false,
 			)
 		);
-		$text  = ( '' !== $greeting ? $greeting . "\n\n" : '' ) . $intro . "\n\n" . $label . ': ' . $manage . "\n\n"
+		$text  = ( '' !== $greeting ? $greeting . "\n\n" : '' ) . self::fill( $intro, self::site_vars(), 'text' ) . "\n\n" . $label . ': ' . $manage . "\n\n"
 			. __( 'Unsubscribe', 'simplest-email-subscribe-and-notify' ) . ': ' . $unsub;
 
 		return true === self::deliver(

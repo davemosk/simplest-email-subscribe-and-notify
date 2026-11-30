@@ -2,14 +2,14 @@
 # This file is distributed under the MIT.
 msgid ""
 msgstr ""
-"Project-Id-Version: Simplest Email Subscribe and Notify 0.8.1\n"
+"Project-Id-Version: Simplest Email Subscribe and Notify 0.9.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/simplest-email-subscribe-and-notify\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-11-30T19:34:18+00:00\n"
+"POT-Creation-Date: 2026-11-30T19:40:33+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: simplest-email-subscribe-and-notify\n"
@@ -436,81 +436,81 @@ msgstr[1] ""
 msgid "Every minute"
 msgstr ""
 
-#: includes/class-sesan-mailer.php:239
-#: includes/class-sesan-mailer.php:528
+#: includes/class-sesan-mailer.php:266
+#: includes/class-sesan-mailer.php:556
 #: templates/email.php:57
 msgid "Manage your subscription"
 msgstr ""
 
-#: includes/class-sesan-mailer.php:240
-#: includes/class-sesan-mailer.php:545
+#: includes/class-sesan-mailer.php:267
+#: includes/class-sesan-mailer.php:573
 #: includes/class-sesan-pages.php:253
 #: includes/class-sesan-pages.php:291
 #: templates/email.php:57
 msgid "Unsubscribe"
 msgstr ""
 
-#: includes/class-sesan-mailer.php:384
+#: includes/class-sesan-mailer.php:411
 msgid "The email could not be sent."
 msgstr ""
 
-#: includes/class-sesan-mailer.php:427
+#: includes/class-sesan-mailer.php:455
 #: templates/email.php:55
 msgid "If you didn't request this, ignore this email — you won't be subscribed."
 msgstr ""
 
 #. translators: %s: site name.
-#: includes/class-sesan-mailer.php:451
+#: includes/class-sesan-mailer.php:479
 #, php-format
 msgid "Confirm your subscription to %s"
 msgstr ""
 
 #. translators: %s: site name.
-#: includes/class-sesan-mailer.php:453
+#: includes/class-sesan-mailer.php:481
 #, php-format
 msgid "Please confirm your subscription to %s."
 msgstr ""
 
-#: includes/class-sesan-mailer.php:454
+#: includes/class-sesan-mailer.php:482
 #: includes/class-sesan-pages.php:215
 msgid "Confirm subscription"
 msgstr ""
 
 #. translators: %s: site name.
-#: includes/class-sesan-mailer.php:472
+#: includes/class-sesan-mailer.php:500
 #, php-format
 msgid "Confirm your new email address for %s"
 msgstr ""
 
 #. translators: %s: site name.
-#: includes/class-sesan-mailer.php:474
+#: includes/class-sesan-mailer.php:502
 #, php-format
 msgid "Please confirm this as your new email address for %s."
 msgstr ""
 
-#: includes/class-sesan-mailer.php:475
+#: includes/class-sesan-mailer.php:503
 #: includes/class-sesan-pages.php:365
 #: includes/class-sesan-pages.php:366
 msgid "Confirm new address"
 msgstr ""
 
 #. translators: %s: site name.
-#: includes/class-sesan-mailer.php:527
+#: includes/class-sesan-mailer.php:555
 #, php-format
 msgid "You're already subscribed to %s, so nothing has changed. If you didn't just try to subscribe, you can ignore this email."
 msgstr ""
 
 #. translators: %s: site name.
-#: includes/class-sesan-mailer.php:551
+#: includes/class-sesan-mailer.php:579
 #, php-format
 msgid "You're already subscribed to %s"
 msgstr ""
 
-#: includes/class-sesan-mailer.php:705
+#: includes/class-sesan-mailer.php:733
 msgid "Sample post title"
 msgstr ""
 
-#: includes/class-sesan-mailer.php:706
+#: includes/class-sesan-mailer.php:734
 msgid "This is a sample excerpt for your test email."
 msgstr ""
 

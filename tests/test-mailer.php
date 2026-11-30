@@ -211,7 +211,7 @@ class Sesan_Test_Mailer extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'Dave', $r['html'] );
 		update_option( Sesan_Settings::OPTION, array( 'signoff' => "Ngā mihi\nDave & {site_name}" ) );
 		$r = Sesan_Mailer::render_notification( $this->post(), $this->sub() );
-		$this->assertStringContainsString( "Ngā mihi<br />\nDave &amp; Test Blog", $r['html'] );
+		$this->assertStringContainsString( "Ngā mihi<br />\nDave &amp; <a href=\"" . esc_url( home_url( '/' ) ) . "\">Test Blog</a>", $r['html'] );
 		$this->assertGreaterThan( strpos( $r['html'], 'Read the post' ), strpos( $r['html'], 'Ngā mihi' ), 'Signoff comes after the button.' );
 		$this->assertLessThan( strpos( $r['html'], '<hr' ), strpos( $r['html'], 'Ngā mihi' ), 'Signoff comes before the footer.' );
 		$this->assertMatchesRegularExpression( '/Read the post: \S+\n\nNgā mihi\nDave & Test Blog\n\n/', $r['text'] );
@@ -224,6 +224,43 @@ class Sesan_Test_Mailer extends WP_UnitTestCase {
 		$this->assertTrue( Sesan_Mailer::send_confirmation( $sub ) );
 		$mail = tests_retrieve_phpmailer_instance();
 		$this->assertStringNotContainsString( 'Ngā mihi', $mail->Body );
+	}
+
+	public function test_site_name_links_to_site_in_html_only() {
+		update_option( 'blogname', 'Tom & Co' );
+		update_option(
+			Sesan_Settings::OPTION,
+			array(
+				'intro'        => 'News from {site_name}.',
+				'button_label' => 'Read on {site_name}',
+				'signoff'      => 'Cheers, {site_name}',
+			)
+		);
+		$r    = Sesan_Mailer::render_notification( $this->post(), $this->sub() );
+		$home = esc_url( home_url( '/' ) );
+		$this->assertStringContainsString( 'News from <a href="' . $home . '">Tom &amp; Co</a>.', $r['html'] );
+		$this->assertStringContainsString( 'Cheers, <a href="' . $home . '">Tom &amp; Co</a>', $r['html'] );
+		$this->assertStringContainsString( 'subscribed to <a href="' . $home . '" style="color:#666666;">Tom &amp; Co</a>.', $r['html'] );
+		$this->assertStringContainsString( '>Read on Tom &amp; Co</a>', $r['html'], 'No link inside the button.' );
+		$this->assertStringNotContainsString( '<a', $r['text'] );
+		$this->assertStringContainsString( 'News from Tom & Co.', $r['text'] );
+		$this->assertSame( 'New post on Tom & Co: Tom & Jerry’s', $r['subject'] );
+	}
+
+	public function test_confirmation_and_already_subscribed_link_site_name() {
+		$home = esc_url( home_url( '/' ) );
+		$sub  = Sesan_Subscribers::create( 'link@example.com', 'pending' );
+		reset_phpmailer_instance();
+		$this->assertTrue( Sesan_Mailer::send_confirmation( $sub ) );
+		$mail = tests_retrieve_phpmailer_instance();
+		$this->assertStringContainsString( 'Please confirm your subscription to <a href="' . $home . '">Test Blog</a>.', $mail->Body );
+		$this->assertStringContainsString( 'Please confirm your subscription to Test Blog.', $mail->AltBody );
+
+		reset_phpmailer_instance();
+		$this->assertTrue( Sesan_Mailer::send_already_subscribed( $this->sub() ) );
+		$mail = tests_retrieve_phpmailer_instance();
+		$this->assertStringContainsString( 'already subscribed to <a href="' . $home . '">Test Blog</a>, so', $mail->Body );
+		$this->assertStringContainsString( 'already subscribed to Test Blog, so', $mail->AltBody );
 	}
 
 	public function test_confirmation_has_ignore_line_and_no_unsubscribe() {
