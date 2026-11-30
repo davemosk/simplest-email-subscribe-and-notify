@@ -28,4 +28,17 @@ class Sesan_Test_Settings extends WP_UnitTestCase {
 		$this->assertSame( 500, $out['batch_size'] );
 		$this->assertSame( 'direct', $out['ip_source'] );
 	}
+
+	public function test_default_template_text_is_translatable() {
+		$filter = static function ( $translation, $text, $domain ) {
+			return 'simplest-email-subscribe-and-notify' === $domain ? 'T:' . $text : $translation;
+		};
+		add_filter( 'gettext', $filter, 10, 3 );
+		$defaults = Sesan_Settings::defaults();
+		remove_filter( 'gettext', $filter, 10 );
+		$this->assertSame( 'T:New post on {site_name}: {post_title}', $defaults['subject'] );
+		$this->assertSame( 'T:A new post has been published on {site_name}.', $defaults['intro'] );
+		$this->assertSame( 'T:Read the post', $defaults['button_label'] );
+		$this->assertSame( "T:You're receiving this because you subscribed to {site_name}.", $defaults['footer'] );
+	}
 }

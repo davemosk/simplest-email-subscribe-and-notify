@@ -29,10 +29,13 @@ class Sesan_Settings {
 			'turnstile_site_key'   => '',
 			'turnstile_secret_key' => '',
 			'ip_source'            => 'direct',
-			'subject'              => 'New post on {site_name}: {post_title}',
-			'intro'                => 'A new post has been published on {site_name}.',
-			'button_label'         => 'Read the post',
-			'footer'               => "You're receiving this because you subscribed to {site_name}.",
+			/* translators: Default email subject. Keep {site_name} and {post_title} exactly as they are. */
+			'subject'              => __( 'New post on {site_name}: {post_title}', 'simplest-email-subscribe-and-notify' ),
+			/* translators: Default email intro. Keep {site_name} exactly as it is. */
+			'intro'                => __( 'A new post has been published on {site_name}.', 'simplest-email-subscribe-and-notify' ),
+			'button_label'         => __( 'Read the post', 'simplest-email-subscribe-and-notify' ),
+			/* translators: Default email footer. Keep {site_name} exactly as it is. */
+			'footer'               => __( "You're receiving this because you subscribed to {site_name}.", 'simplest-email-subscribe-and-notify' ),
 			'postal_address'       => '',
 		);
 	}
