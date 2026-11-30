@@ -58,6 +58,59 @@ class Sesan_Test_Install extends WP_UnitTestCase {
 		$this->assertContains( 'claimed_at', $cols );
 	}
 
+	/**
+	 * Column names of the queue table.
+	 *
+	 * @return string[]
+	 */
+	private function queue_columns(): array {
+		global $wpdb;
+		return $wpdb->get_col( 'SHOW COLUMNS FROM ' . Sesan_Install::queue_table() ); // phpcs:ignore WordPress.DB
+	}
+
+	/**
+	 * DDL (ours, or dbDelta's) commits the test transaction implicitly, so the
+	 * option deletion would outlive the test while the healed value is rolled
+	 * back. Commit the healed state so later tests start from it.
+	 */
+	private function commit_healed_state(): void {
+		global $wpdb;
+		$wpdb->query( 'COMMIT' ); // phpcs:ignore WordPress.DB
+	}
+
+	public function test_install_site_records_db_version() {
+		delete_option( 'sesan_db_version' );
+		Sesan_Install::install_site();
+		$this->commit_healed_state();
+		$this->assertSame( '2', Sesan_Install::DB_VERSION );
+		$this->assertSame( Sesan_Install::DB_VERSION, get_option( 'sesan_db_version' ) );
+	}
+
+	public function test_maybe_upgrade_heals_outdated_schema() {
+		global $wpdb;
+		delete_option( 'sesan_db_version' );
+		$wpdb->query( 'ALTER TABLE ' . Sesan_Install::queue_table() . ' DROP COLUMN claimed_at' ); // phpcs:ignore WordPress.DB
+		$this->assertNotContains( 'claimed_at', $this->queue_columns() );
+		Sesan_Install::maybe_upgrade();
+		$this->commit_healed_state();
+		$this->assertContains( 'claimed_at', $this->queue_columns() );
+		$this->assertSame( Sesan_Install::DB_VERSION, get_option( 'sesan_db_version' ) );
+	}
+
+	public function test_maybe_upgrade_does_nothing_when_current() {
+		update_option( 'sesan_db_version', Sesan_Install::DB_VERSION );
+		delete_option( 'sesan_activated_at' );
+		Sesan_Install::maybe_upgrade();
+		$this->assertFalse( get_option( 'sesan_activated_at' ) );
+	}
+
+	public function test_boot_runs_upgrade_check() {
+		delete_option( 'sesan_db_version' );
+		Sesan_Plugin::boot();
+		$this->commit_healed_state();
+		$this->assertSame( Sesan_Install::DB_VERSION, get_option( 'sesan_db_version' ) );
+	}
+
 	public function test_new_site_gets_tables() {
 		if ( ! is_multisite() ) {
 			$this->markTestSkipped( 'Multisite only.' );

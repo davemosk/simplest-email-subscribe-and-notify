@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class Sesan_Install {
 
-	const DB_VERSION = '1';
+	const DB_VERSION = '2';
 
 	/**
 	 * Subscribers table name for the current site.
@@ -60,6 +60,18 @@ class Sesan_Install {
 			return;
 		}
 		self::install_site();
+	}
+
+	/**
+	 * Re-run the idempotent install when the stored schema version differs,
+	 * which covers upgrades and sites that missed activation.
+	 *
+	 * @return void
+	 */
+	public static function maybe_upgrade(): void {
+		if ( get_option( 'sesan_db_version' ) !== self::DB_VERSION ) {
+			self::install_site();
+		}
 	}
 
 	/**
