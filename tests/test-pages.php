@@ -25,6 +25,41 @@ class Sesan_Test_Pages extends WP_UnitTestCase {
 			}
 		);
 		add_filter( 'sesan_exit_after_page', '__return_false' );
+		wp_unschedule_hook( 'sesan_send_change_confirmation' );
+	}
+
+	/**
+	 * Args of every scheduled event for a hook.
+	 *
+	 * @param string $hook Hook.
+	 * @return array[]
+	 */
+	private function events( string $hook ): array {
+		$found = array();
+		foreach ( (array) _get_cron_array() as $hooks ) {
+			foreach ( $hooks[ $hook ] ?? array() as $event ) {
+				$found[] = $event['args'];
+			}
+		}
+		return $found;
+	}
+
+	/**
+	 * Request an address change from the manage page.
+	 *
+	 * @param object $sub Subscriber.
+	 * @param string $new New address.
+	 * @return array
+	 */
+	private function request_change( object $sub, string $new ): array {
+		return $this->go(
+			'POST',
+			Sesan_Links::url( 'manage', $sub ),
+			array(
+				'op'        => 'change',
+				'new_email' => $new,
+			)
+		);
 	}
 
 	/**
@@ -178,53 +213,56 @@ class Sesan_Test_Pages extends WP_UnitTestCase {
 		$this->assertNull( $this->row( $sub->id ) );
 	}
 
-	public function test_manage_change_sends_to_new_address_only() {
+	public function test_manage_change_schedules_mail_to_new_address_only() {
 		$sub = Sesan_Subscribers::create( $this->email(), 'active' );
 		$new = $this->email();
-		$r   = $this->go(
-			'POST',
-			Sesan_Links::url( 'manage', $sub ),
-			array(
-				'op'        => 'change',
-				'new_email' => $new,
-			)
-		);
+		$r   = $this->request_change( $sub, $new );
 		$this->assertSame( 200, $r['status'] );
 		$this->assertStringContainsString( 'Check your new inbox to confirm the change.', $r['body'] );
+		$this->assertSame( array(), tests_retrieve_phpmailer_instance()->mock_sent );
+		$this->assertSame( array( array( $sub->id, $new ) ), $this->events( 'sesan_send_change_confirmation' ) );
+
+		do_action( 'sesan_send_change_confirmation', $sub->id, $new );
 		$mailer = tests_retrieve_phpmailer_instance();
-		$to     = array_column( $mailer->getToAddresses(), 0 );
-		$this->assertSame( array( $new ), $to );
+		$this->assertSame( array( $new ), array_column( $mailer->getToAddresses(), 0 ) );
+		$this->assertCount( 1, $mailer->mock_sent );
 		$this->assertSame( $sub->email, $this->row( $sub->id )->email );
 	}
 
 	public function test_manage_change_to_taken_address_same_message_no_mail() {
 		$sub   = Sesan_Subscribers::create( $this->email(), 'active' );
 		$taken = Sesan_Subscribers::create( $this->email(), 'active' );
-		$r     = $this->go(
-			'POST',
-			Sesan_Links::url( 'manage', $sub ),
-			array(
-				'op'        => 'change',
-				'new_email' => $taken->email,
-			)
-		);
+		$r     = $this->request_change( $sub, $taken->email );
 		$this->assertSame( 200, $r['status'] );
 		$this->assertStringContainsString( 'Check your new inbox to confirm the change.', $r['body'] );
-		$this->assertSame( array(), tests_retrieve_phpmailer_instance()->getToAddresses() );
+		$this->assertSame( array(), tests_retrieve_phpmailer_instance()->mock_sent );
+		$this->assertSame( array(), $this->events( 'sesan_send_change_confirmation' ) );
 	}
 
 	public function test_manage_change_to_current_address_same_message_no_mail() {
 		$sub = Sesan_Subscribers::create( $this->email(), 'active' );
-		$r   = $this->go(
-			'POST',
-			Sesan_Links::url( 'manage', $sub ),
-			array(
-				'op'        => 'change',
-				'new_email' => strtoupper( $sub->email ),
-			)
-		);
+		$r   = $this->request_change( $sub, strtoupper( $sub->email ) );
 		$this->assertStringContainsString( 'Check your new inbox to confirm the change.', $r['body'] );
-		$this->assertSame( array(), tests_retrieve_phpmailer_instance()->getToAddresses() );
+		$this->assertSame( array(), tests_retrieve_phpmailer_instance()->mock_sent );
+		$this->assertSame( array(), $this->events( 'sesan_send_change_confirmation' ) );
+	}
+
+	public function test_change_handler_skips_address_taken_meanwhile() {
+		$sub = Sesan_Subscribers::create( $this->email(), 'active' );
+		$new = $this->email();
+		$this->request_change( $sub, $new );
+		Sesan_Subscribers::create( $new, 'pending' );
+		do_action( 'sesan_send_change_confirmation', $sub->id, $new );
+		$this->assertSame( array(), tests_retrieve_phpmailer_instance()->mock_sent );
+	}
+
+	public function test_change_handler_skips_deleted_or_current_address() {
+		$sub = Sesan_Subscribers::create( $this->email(), 'active' );
+		do_action( 'sesan_send_change_confirmation', $sub->id, $sub->email );
+		$this->assertSame( array(), tests_retrieve_phpmailer_instance()->mock_sent );
+		Sesan_Subscribers::delete( $sub->id );
+		do_action( 'sesan_send_change_confirmation', $sub->id, $this->email() );
+		$this->assertSame( array(), tests_retrieve_phpmailer_instance()->mock_sent );
 	}
 
 	public function test_manage_change_invalid_format() {
@@ -238,26 +276,20 @@ class Sesan_Test_Pages extends WP_UnitTestCase {
 			)
 		);
 		$this->assertStringContainsString( 'Please enter a valid email address.', $r['body'] );
-		$this->assertSame( array(), tests_retrieve_phpmailer_instance()->getToAddresses() );
+		$this->assertSame( array(), tests_retrieve_phpmailer_instance()->mock_sent );
+		$this->assertSame( array(), $this->events( 'sesan_send_change_confirmation' ) );
 	}
 
 	public function test_manage_change_rate_limited_per_subscriber() {
 		$sub = Sesan_Subscribers::create( $this->email(), 'active' );
-		$url = Sesan_Links::url( 'manage', $sub );
 		for ( $i = 0; $i < 4; $i++ ) {
-			reset_phpmailer_instance();
-			$r = $this->go(
-				'POST',
-				$url,
-				array(
-					'op'        => 'change',
-					'new_email' => $this->email(),
-				)
-			);
+			$before = count( $this->events( 'sesan_send_change_confirmation' ) );
+			$r      = $this->request_change( $sub, $this->email() );
 			$this->assertStringContainsString( 'Check your new inbox to confirm the change.', $r['body'] );
-			$sent = count( tests_retrieve_phpmailer_instance()->getToAddresses() );
-			$this->assertSame( $i < 3 ? 1 : 0, $sent, "request $i" );
+			$added = count( $this->events( 'sesan_send_change_confirmation' ) ) - $before;
+			$this->assertSame( $i < 3 ? 1 : 0, $added, "request $i" );
 		}
+		$this->assertSame( array(), tests_retrieve_phpmailer_instance()->mock_sent );
 	}
 
 	public function test_change_post_changes_email() {

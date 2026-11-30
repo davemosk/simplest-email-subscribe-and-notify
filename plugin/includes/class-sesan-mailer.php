@@ -331,6 +331,57 @@ class Sesan_Mailer {
 	}
 
 	/**
+	 * Schedule the signup confirmation for the next cron run, so the request
+	 * that triggers it takes the same time whatever the address's state.
+	 *
+	 * @param object $sub Subscriber.
+	 * @return bool Whether the event was scheduled.
+	 */
+	public static function schedule_confirmation( object $sub ): bool {
+		return true === wp_schedule_single_event( time(), 'sesan_send_confirmation', array( (int) $sub->id ) );
+	}
+
+	/**
+	 * Schedule the change-of-address confirmation for the next cron run.
+	 *
+	 * @param object $sub       Subscriber.
+	 * @param string $new_email New address.
+	 * @return bool Whether the event was scheduled.
+	 */
+	public static function schedule_change_confirmation( object $sub, string $new_email ): bool {
+		return true === wp_schedule_single_event( time(), 'sesan_send_change_confirmation', array( (int) $sub->id, $new_email ) );
+	}
+
+	/**
+	 * Cron handler: send the signup confirmation if the subscriber is still pending.
+	 *
+	 * @param int $sub_id Subscriber ID.
+	 * @return void
+	 */
+	public static function handle_confirmation_event( $sub_id ): void {
+		$sub = Sesan_Subscribers::find( (int) $sub_id );
+		if ( $sub && 'pending' === $sub->status ) {
+			self::send_confirmation( $sub );
+		}
+	}
+
+	/**
+	 * Cron handler: send the change confirmation if the new address is still free.
+	 *
+	 * @param int    $sub_id    Subscriber ID.
+	 * @param string $new_email New address.
+	 * @return void
+	 */
+	public static function handle_change_confirmation_event( $sub_id, $new_email ): void {
+		$sub       = Sesan_Subscribers::find( (int) $sub_id );
+		$new_email = Sesan_Subscribers::normalize_email( (string) $new_email );
+		if ( ! $sub || '' === $new_email || $new_email === $sub->email || Sesan_Subscribers::find_by_email( $new_email ) ) {
+			return;
+		}
+		self::send_change_confirmation( $sub, $new_email );
+	}
+
+	/**
 	 * Send a sample notification.
 	 *
 	 * @param string $to Recipient.

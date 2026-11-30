@@ -189,14 +189,14 @@ class Sesan_Signup {
 			if ( null === $sub ) {
 				return 'noop';
 			}
-			Sesan_Mailer::send_confirmation( $sub );
+			Sesan_Mailer::schedule_confirmation( $sub );
 			return 'created';
 		}
 		if ( 'pending' === $existing->status ) {
 			if ( ! Sesan_Guard::allow( 'confirm', $email, 3, DAY_IN_SECONDS ) ) {
 				return 'capped';
 			}
-			Sesan_Mailer::send_confirmation( $existing );
+			Sesan_Mailer::schedule_confirmation( $existing );
 			return 'resent';
 		}
 		return 'noop';

@@ -40,6 +40,8 @@ Emails are sent with `wp_mail()`. An SMTP plugin such as WP Mail SMTP, FluentSMT
 
 If no SMTP plugin is active, the plugin hands its own emails to the server's `sendmail_path` program (when usable) so that the one-click `List-Unsubscribe` header is not garbled by PHP `mail()`. Use the `sesan_use_sendmail` filter (return false) to turn this off.
 
+Confirmation emails are not sent during the request that triggers them, so response time does not reveal whether an address is already subscribed. They go out via WP-Cron, typically within a minute, or immediately when WP-Cron runs on page load.
+
 **External service: Cloudflare Turnstile (optional)**
 
 Turnstile is off by default. If you enter both a site key and a secret key in Settings, the subscribe form loads the Turnstile script from `https://challenges.cloudflare.com/turnstile/v0/api.js`, and on submission the server sends the Turnstile response token and the visitor's IP address to `https://challenges.cloudflare.com/turnstile/v0/siteverify` to verify it. Nothing is sent to Cloudflare if the keys are not set.

@@ -25,6 +25,32 @@ class Sesan_Test_Signup extends WP_UnitTestCase {
 			}
 		);
 		add_filter( 'sesan_exit_after_redirect', '__return_false' );
+		wp_unschedule_hook( 'sesan_send_confirmation' );
+	}
+
+	/**
+	 * Args of every scheduled event for a hook.
+	 *
+	 * @param string $hook Hook.
+	 * @return array[]
+	 */
+	private function events( string $hook ): array {
+		$found = array();
+		foreach ( (array) _get_cron_array() as $hooks ) {
+			foreach ( $hooks[ $hook ] ?? array() as $event ) {
+				$found[] = $event['args'];
+			}
+		}
+		return $found;
+	}
+
+	/**
+	 * Number of emails captured so far.
+	 *
+	 * @return int
+	 */
+	private function mail_count(): int {
+		return count( tests_retrieve_phpmailer_instance()->mock_sent );
 	}
 
 	/**
@@ -68,13 +94,67 @@ class Sesan_Test_Signup extends WP_UnitTestCase {
 	}
 
 	/**
-	 * New address created and mailed.
+	 * New address created pending; the confirmation is scheduled, not sent in the request.
 	 */
-	public function test_new_address_created_pending_and_mailed() {
+	public function test_new_address_created_pending_and_scheduled() {
 		$email = $this->email();
 		$this->assertSame( 'created', Sesan_Signup::process( array( 'email' => $email ), $this->ip() ) );
-		$this->assertSame( 'pending', Sesan_Subscribers::find_by_email( $email )->status );
-		$this->assertCount( 1, tests_retrieve_phpmailer_instance()->mock_sent );
+		$sub = Sesan_Subscribers::find_by_email( $email );
+		$this->assertSame( 'pending', $sub->status );
+		$this->assertSame( 0, $this->mail_count() );
+		$this->assertSame( array( array( $sub->id ) ), $this->events( 'sesan_send_confirmation' ) );
+
+		do_action( 'sesan_send_confirmation', $sub->id );
+		$mailer = tests_retrieve_phpmailer_instance();
+		$this->assertSame( 1, $this->mail_count() );
+		$this->assertSame( array( $email ), array_column( $mailer->getToAddresses(), 0 ) );
+		$this->assertStringContainsString( 'Confirm your subscription', $mailer->get_sent()->subject );
+	}
+
+	/**
+	 * Resend schedules one event and sends nothing in the request.
+	 */
+	public function test_resent_schedules_and_sends_nothing() {
+		$email = $this->email();
+		$sub   = Sesan_Subscribers::create( $email, 'pending' );
+		$this->assertSame( 'resent', Sesan_Signup::process( array( 'email' => $email ), $this->ip() ) );
+		$this->assertSame( 0, $this->mail_count() );
+		$this->assertSame( array( array( $sub->id ) ), $this->events( 'sesan_send_confirmation' ) );
+	}
+
+	/**
+	 * Capped resend sends and schedules nothing.
+	 */
+	public function test_capped_sends_nothing() {
+		$email = $this->email();
+		Sesan_Subscribers::create( $email, 'pending' );
+		for ( $i = 0; $i < 3; $i++ ) {
+			Sesan_Signup::process( array( 'email' => $email ), $this->ip() );
+		}
+		wp_unschedule_hook( 'sesan_send_confirmation' );
+		$this->assertSame( 'capped', Sesan_Signup::process( array( 'email' => $email ), $this->ip() ) );
+		$this->assertSame( 0, $this->mail_count() );
+		$this->assertSame( array(), $this->events( 'sesan_send_confirmation' ) );
+	}
+
+	/**
+	 * The handler does nothing for a deleted subscriber.
+	 */
+	public function test_confirmation_handler_skips_deleted() {
+		$sub = Sesan_Subscribers::create( $this->email(), 'pending' );
+		Sesan_Subscribers::delete( $sub->id );
+		do_action( 'sesan_send_confirmation', $sub->id );
+		$this->assertSame( 0, $this->mail_count() );
+	}
+
+	/**
+	 * The handler does nothing once the subscriber is active.
+	 */
+	public function test_confirmation_handler_skips_active() {
+		$sub = Sesan_Subscribers::create( $this->email(), 'pending' );
+		Sesan_Subscribers::activate( $sub->id );
+		do_action( 'sesan_send_confirmation', $sub->id );
+		$this->assertSame( 0, $this->mail_count() );
 	}
 
 	/**
@@ -142,7 +222,8 @@ class Sesan_Test_Signup extends WP_UnitTestCase {
 		$email = $this->email();
 		Sesan_Subscribers::create( $email, 'active' );
 		$this->assertSame( 'noop', Sesan_Signup::process( array( 'email' => $email ), $this->ip() ) );
-		$this->assertCount( 0, tests_retrieve_phpmailer_instance()->mock_sent );
+		$this->assertSame( 0, $this->mail_count() );
+		$this->assertSame( array(), $this->events( 'sesan_send_confirmation' ) );
 	}
 
 	/**

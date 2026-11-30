@@ -278,7 +278,7 @@ class Sesan_Pages {
 		if ( $new_email === $sub->email || Sesan_Subscribers::find_by_email( $new_email ) ) {
 			return self::page( $title, $generic );
 		}
-		Sesan_Mailer::send_change_confirmation( $sub, $new_email );
+		Sesan_Mailer::schedule_change_confirmation( $sub, $new_email );
 		return self::page( $title, $generic );
 	}
 

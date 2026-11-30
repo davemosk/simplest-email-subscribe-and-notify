@@ -25,6 +25,8 @@ class Sesan_Plugin {
 		add_filter( 'cron_schedules', array( 'Sesan_Install', 'cron_schedules' ) ); // phpcs:ignore WordPress.WP.CronInterval.ChangeDetected -- One-minute queue schedule.
 		add_action( 'wp_initialize_site', array( 'Sesan_Install', 'on_initialize_site' ), 200 );
 		add_action( 'wp_uninitialize_site', array( 'Sesan_Install', 'on_uninitialize_site' ) );
+		add_action( 'sesan_send_confirmation', array( 'Sesan_Mailer', 'handle_confirmation_event' ) );
+		add_action( 'sesan_send_change_confirmation', array( 'Sesan_Mailer', 'handle_change_confirmation_event' ), 10, 2 );
 		Sesan_Signup::register();
 		Sesan_Pages::register();
 		Sesan_Queue::register();

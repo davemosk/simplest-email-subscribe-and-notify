@@ -24,6 +24,8 @@ No open or click tracking, no categories or digests, no multiple lists, no netwo
 
 Mail goes through `wp_mail()`. Use an SMTP plugin (WP Mail SMTP, FluentSMTP, Post SMTP, Easy WP SMTP); the settings page warns if none is detected. Without one, the plugin passes its own emails to the server's `sendmail_path` program (when usable) so the one-click `List-Unsubscribe` header is not garbled by PHP `mail()`. The `sesan_use_sendmail` filter disables that.
 
+Confirmation emails (signup, admin invite, change of address) are not sent during the request that triggers them, so response time does not reveal whether an address is already subscribed. They go out via WP-Cron, typically within a minute, or immediately when WP-Cron runs on page load.
+
 ## Server cron
 
 WP-Cron triggered by page loads is unreliable for timed batches. Disable it and use the server's cron.
