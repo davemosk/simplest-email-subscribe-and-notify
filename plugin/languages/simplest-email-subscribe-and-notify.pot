@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-11-30T03:26:24+00:00\n"
+"POT-Creation-Date: 2026-11-30T03:32:38+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: simplest-email-subscribe-and-notify\n"
@@ -140,128 +140,132 @@ msgid "Send test email"
 msgstr ""
 
 #: includes/class-sesan-admin-settings.php:276
-#: includes/class-sesan-admin-subscribers.php:115
+#: includes/class-sesan-admin-subscribers.php:119
 #: includes/class-sesan-trigger.php:209
 msgid "You are not allowed to do that."
 msgstr ""
 
 #: includes/class-sesan-admin-subscribers.php:39
 #: includes/class-sesan-admin-subscribers.php:40
-#: includes/class-sesan-admin-subscribers.php:226
+#: includes/class-sesan-admin-subscribers.php:231
 msgid "Subscribers"
 msgstr ""
 
-#: includes/class-sesan-admin-subscribers.php:195
+#: includes/class-sesan-admin-subscribers.php:199
 msgid "Subscriber added."
 msgstr ""
 
-#: includes/class-sesan-admin-subscribers.php:196
+#: includes/class-sesan-admin-subscribers.php:200
 msgid "Confirmation email sent. The subscriber is pending until they confirm."
 msgstr ""
 
-#: includes/class-sesan-admin-subscribers.php:197
+#: includes/class-sesan-admin-subscribers.php:201
+msgid "Subscriber added, but the confirmation email could not be scheduled."
+msgstr ""
+
+#: includes/class-sesan-admin-subscribers.php:202
 msgid "That address is already subscribed or pending. Nothing was changed."
 msgstr ""
 
-#: includes/class-sesan-admin-subscribers.php:198
+#: includes/class-sesan-admin-subscribers.php:203
 msgid "That is not a valid email address."
 msgstr ""
 
 #. translators: %d: number of subscribers.
-#: includes/class-sesan-admin-subscribers.php:203
+#: includes/class-sesan-admin-subscribers.php:208
 #, php-format
 msgid "%d subscriber deleted."
 msgid_plural "%d subscribers deleted."
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/class-sesan-admin-subscribers.php:229
-#: includes/class-sesan-admin-subscribers.php:236
+#: includes/class-sesan-admin-subscribers.php:234
+#: includes/class-sesan-admin-subscribers.php:241
 msgid "Add subscriber"
 msgstr ""
 
-#: includes/class-sesan-admin-subscribers.php:233
+#: includes/class-sesan-admin-subscribers.php:238
 #: includes/class-sesan-signup.php:142
 msgid "Email address"
 msgstr ""
 
-#: includes/class-sesan-admin-subscribers.php:234
+#: includes/class-sesan-admin-subscribers.php:239
 msgid "name@example.com"
 msgstr ""
 
-#: includes/class-sesan-admin-subscribers.php:235
+#: includes/class-sesan-admin-subscribers.php:240
 msgid "Already consented — skip confirmation"
 msgstr ""
 
-#: includes/class-sesan-admin-subscribers.php:246
+#: includes/class-sesan-admin-subscribers.php:251
 msgid "Search subscribers"
 msgstr ""
 
-#: includes/class-sesan-install.php:195
+#: includes/class-sesan-install.php:228
 msgid "Every minute"
 msgstr ""
 
-#: includes/class-sesan-mailer.php:142
+#: includes/class-sesan-mailer.php:143
 #: templates/email.php:51
 msgid "Manage your subscription"
 msgstr ""
 
-#: includes/class-sesan-mailer.php:143
-#: includes/class-sesan-pages.php:219
-#: includes/class-sesan-pages.php:250
+#: includes/class-sesan-mailer.php:144
+#: includes/class-sesan-pages.php:222
+#: includes/class-sesan-pages.php:253
 #: templates/email.php:51
 msgid "Unsubscribe"
 msgstr ""
 
-#: includes/class-sesan-mailer.php:241
+#: includes/class-sesan-mailer.php:265
 msgid "The email could not be sent."
 msgstr ""
 
-#: includes/class-sesan-mailer.php:281
+#: includes/class-sesan-mailer.php:305
 #: templates/email.php:49
 msgid "If you didn't request this, ignore this email — you won't be subscribed."
 msgstr ""
 
 #. translators: %s: site name.
-#: includes/class-sesan-mailer.php:305
+#: includes/class-sesan-mailer.php:329
 #, php-format
 msgid "Confirm your subscription to %s"
 msgstr ""
 
 #. translators: %s: site name.
-#: includes/class-sesan-mailer.php:307
+#: includes/class-sesan-mailer.php:331
 #, php-format
 msgid "Please confirm your subscription to %s."
 msgstr ""
 
-#: includes/class-sesan-mailer.php:308
+#: includes/class-sesan-mailer.php:332
 #: includes/class-sesan-pages.php:195
 msgid "Confirm subscription"
 msgstr ""
 
 #. translators: %s: site name.
-#: includes/class-sesan-mailer.php:325
+#: includes/class-sesan-mailer.php:349
 #, php-format
 msgid "Confirm your new email address for %s"
 msgstr ""
 
 #. translators: %s: site name.
-#: includes/class-sesan-mailer.php:327
+#: includes/class-sesan-mailer.php:351
 #, php-format
 msgid "Please confirm this as your new email address for %s."
 msgstr ""
 
-#: includes/class-sesan-mailer.php:328
-#: includes/class-sesan-pages.php:295
-#: includes/class-sesan-pages.php:296
+#: includes/class-sesan-mailer.php:352
+#: includes/class-sesan-pages.php:298
+#: includes/class-sesan-pages.php:299
 msgid "Confirm new address"
 msgstr ""
 
-#: includes/class-sesan-mailer.php:401
+#: includes/class-sesan-mailer.php:425
 msgid "Sample post title"
 msgstr ""
 
-#: includes/class-sesan-mailer.php:402
+#: includes/class-sesan-mailer.php:426
 msgid "This is a sample excerpt for your test email."
 msgstr ""
 
@@ -278,68 +282,68 @@ msgid "Go to the home page"
 msgstr ""
 
 #. translators: %s: site name (already escaped).
-#: includes/class-sesan-pages.php:208
+#: includes/class-sesan-pages.php:211
 #, php-format
 msgid "You're subscribed to %s."
 msgstr ""
 
-#: includes/class-sesan-pages.php:209
+#: includes/class-sesan-pages.php:212
 #: includes/class-sesan-privacy.php:117
 #: includes/class-sesan-subscribers-list-table.php:61
 msgid "Subscribed"
 msgstr ""
 
-#: includes/class-sesan-pages.php:231
+#: includes/class-sesan-pages.php:234
 msgid "Unsubscribed"
 msgstr ""
 
-#: includes/class-sesan-pages.php:231
+#: includes/class-sesan-pages.php:234
 msgid "You've been unsubscribed."
 msgstr ""
 
 #. translators: %s: email address (already escaped).
-#: includes/class-sesan-pages.php:247
+#: includes/class-sesan-pages.php:250
 #, php-format
 msgid "Subscribed address: %s"
 msgstr ""
 
-#: includes/class-sesan-pages.php:251
 #: includes/class-sesan-pages.php:254
+#: includes/class-sesan-pages.php:257
 msgid "Change email"
 msgstr ""
 
-#: includes/class-sesan-pages.php:252
+#: includes/class-sesan-pages.php:255
 msgid "New email address"
 msgstr ""
 
-#: includes/class-sesan-pages.php:255
+#: includes/class-sesan-pages.php:258
 msgid "Manage subscription"
 msgstr ""
 
-#: includes/class-sesan-pages.php:269
+#: includes/class-sesan-pages.php:272
 #: includes/class-sesan-signup.php:132
 msgid "Please enter a valid email address."
 msgstr ""
 
-#: includes/class-sesan-pages.php:272
+#: includes/class-sesan-pages.php:275
 msgid "Check your new inbox to confirm the change."
 msgstr ""
 
-#: includes/class-sesan-pages.php:273
+#: includes/class-sesan-pages.php:276
 msgid "Check your inbox"
 msgstr ""
 
 #. translators: %s: new email address.
-#: includes/class-sesan-pages.php:294
+#: includes/class-sesan-pages.php:297
 #, php-format
 msgid "Confirm new address %s"
 msgstr ""
 
-#: includes/class-sesan-pages.php:311
+#: includes/class-sesan-pages.php:314
 msgid "Email updated"
 msgstr ""
 
-#: includes/class-sesan-pages.php:312
+#: includes/class-sesan-pages.php:315
 msgid "Your email address has been updated."
 msgstr ""
 
@@ -356,7 +360,7 @@ msgid "Your data is deleted when you unsubscribe. Signups that are never confirm
 msgstr ""
 
 #: includes/class-sesan-privacy.php:58
-msgid "To limit abuse, the signup form stores a one-way hash of your IP address for up to one hour. The address itself is not stored."
+msgid "To limit abuse, signup and change-of-address requests store a keyed hash of your IP address for up to one hour, and of your email address for up to 24 hours. The addresses themselves are not stored."
 msgstr ""
 
 #: includes/class-sesan-privacy.php:59

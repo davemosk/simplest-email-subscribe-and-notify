@@ -6,7 +6,7 @@ Simplicity is the governing value. When in doubt, it is left out.
 
 ## What it does
 
-- Subscribe form via `[sesan_subscribe]` or the `sesan/subscribe` block.
+- Subscribe form via `[sesan_subscribe]` or the `sesan/subscribe` block ("Email Subscribe" in the inserter). The form posts to `wp-admin/admin-post.php`, which must be reachable by logged-out visitors; some wp-admin hardening blocks it.
 - Double opt-in by email; signed links, no accounts.
 - One notification per post, queued and sent in batches by WP-Cron through `wp_mail()`.
 - Every notification has visible Unsubscribe and Manage links plus `List-Unsubscribe` and `List-Unsubscribe-Post` (RFC 8058) headers.
@@ -22,9 +22,16 @@ No open or click tracking, no categories or digests, no multiple lists, no netwo
 
 ## Email delivery
 
-Mail goes through `wp_mail()`. Use an SMTP plugin (WP Mail SMTP, FluentSMTP, Post SMTP, Easy WP SMTP); the settings page warns if none is detected. Without one, the plugin passes its own emails to the server's `sendmail_path` program (when usable) so the one-click `List-Unsubscribe` header is not garbled by PHP `mail()`. The `sesan_use_sendmail` filter disables that.
+Mail goes through `wp_mail()`. Use an SMTP plugin (WP Mail SMTP, FluentSMTP, Post SMTP, Easy WP SMTP); the settings page warns if none is detected. Without one, the plugin passes its own emails to the server's `sendmail_path` program (when usable) so the one-click `List-Unsubscribe` header is not garbled by PHP `mail()`. See "Filters" below to turn that off.
 
 Confirmation emails (signup, admin invite, change of address) are not sent during the request that triggers them, so response time does not reveal whether an address is already subscribed. They go out via WP-Cron, typically within a minute, or immediately when WP-Cron runs on page load.
+
+## Filters and placeholders
+
+- `sesan_use_sendmail` (bool, default `true`): return `false` to leave PHP `mail()` alone instead of switching the plugin's own emails to `sendmail_path`.
+- `sesan_sendmail_path` (string): the sendmail command to use. Defaults to `sendmail_path` when it is set, `popen()` is available, the binary is inside `open_basedir` (if set) and executable; otherwise `''`, which means no switch.
+
+Placeholders in the subject, intro, button label, footer and postal address: `{site_name}`, `{post_title}`, `{post_url}`, `{post_excerpt}`, `{manage_url}`, `{unsubscribe_url}`. Unknown placeholders are left as typed.
 
 ## Server cron
 
@@ -35,6 +42,8 @@ In `wp-config.php`:
 ```php
 define( 'DISABLE_WP_CRON', true );
 ```
+
+Warning: with `DISABLE_WP_CRON` set and no server crontab, nothing is ever sent, not even confirmation emails.
 
 Single site crontab:
 
@@ -57,7 +66,14 @@ The rate limit needs the visitor's real IP. Setting "Visitor IP source" has thre
 
 ## Cloudflare Turnstile (optional)
 
-Off by default. With a site key and secret key set, the form loads `https://challenges.cloudflare.com/turnstile/v0/api.js` and the server verifies tokens at `https://challenges.cloudflare.com/turnstile/v0/siteverify`.
+Off by default. With a site key and secret key set, the form loads `https://challenges.cloudflare.com/turnstile/v0/api.js` and the server verifies tokens at `https://challenges.cloudflare.com/turnstile/v0/siteverify`. Verification sends Cloudflare the Turnstile response token and the visitor's IP address. Nothing is sent to Cloudflare if the keys are not set.
+
+- [Cloudflare website terms](https://www.cloudflare.com/website-terms/)
+- [Cloudflare privacy policy](https://www.cloudflare.com/privacypolicy/)
+
+## Known limitations
+
+- On multisite, deleting a site where the plugin was activated only on that site (not network-wide) leaves its two `sesan_` tables behind, because the plugin is not loaded when the network admin deletes the site. Drop them by hand if needed.
 
 ## Development
 
@@ -81,4 +97,4 @@ npx wp-env run cli wp i18n make-pot wp-content/plugins/simplest-email-subscribe-
 
 ## License
 
-MIT. See `plugin/LICENSE`.
+MIT. See `LICENSE` (identical to `plugin/LICENSE`).

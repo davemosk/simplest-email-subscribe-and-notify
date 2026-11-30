@@ -18,7 +18,7 @@ It is deliberately small. There are no campaigns, segments, automations, analyti
 
 **What you get**
 
-* A subscribe form as a shortcode, `[sesan_subscribe]`, or as a block ("Subscribe" in the block inserter).
+* A subscribe form as a shortcode, `[sesan_subscribe]`, or as a block ("Email Subscribe" in the block inserter).
 * Double opt-in: subscribers confirm by email before they receive anything.
 * One-click unsubscribe, a manage page to change email address, and `List-Unsubscribe` / `List-Unsubscribe-Post` headers (RFC 8058) on every notification.
 * A visible Unsubscribe and Manage link in every notification email. They cannot be edited away.
@@ -57,7 +57,7 @@ No other external service is contacted.
 2. Activate it. On multisite you can activate it per site or network-wide.
 3. Install and configure an SMTP plugin if you have not already.
 4. Go to Settings > Subscribe and Notify to review the email template.
-5. Add `[sesan_subscribe]` to a page or widget area, or insert the "Subscribe" block.
+5. Add `[sesan_subscribe]` to a page or widget area, or insert the "Email Subscribe" block.
 6. Subscribers are listed under the Subscribers menu.
 
 For reliable timing, disable WP-Cron's page-load trigger (`define( 'DISABLE_WP_CRON', true );`) and run `wp cron event run --due-now` from the server's crontab every minute. See the README on GitHub for details, including multisite.
@@ -83,6 +83,10 @@ Notifications are sent once, the first time a standard post is published. They a
 = Can subscribers unsubscribe with one click? =
 
 Yes. Mail clients that support RFC 8058 unsubscribe immediately through the `List-Unsubscribe-Post` header. The visible link in the email opens a page with a single Unsubscribe button, so link scanners cannot unsubscribe people by accident. Unsubscribing deletes the subscriber's row.
+
+= The form does nothing, or shows an error page, when I submit it. =
+
+The signup form posts to `wp-admin/admin-post.php`, which must be reachable by logged-out visitors. Some security plugins and server rules that harden wp-admin block it; allow `admin-post.php` through.
 
 = Is any data sent to third parties? =
 
