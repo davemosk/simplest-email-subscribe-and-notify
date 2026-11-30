@@ -34,6 +34,7 @@ require_once SESAN_DIR . 'includes/class-sesan-pages.php';
 require_once SESAN_DIR . 'includes/class-sesan-queue.php';
 require_once SESAN_DIR . 'includes/class-sesan-trigger.php';
 require_once SESAN_DIR . 'includes/class-sesan-admin-settings.php';
+require_once SESAN_DIR . 'includes/class-sesan-csv.php';
 require_once SESAN_DIR . 'includes/class-sesan-admin-subscribers.php';
 require_once SESAN_DIR . 'includes/class-sesan-privacy.php';
 require_once SESAN_DIR . 'includes/class-sesan-plugin.php';

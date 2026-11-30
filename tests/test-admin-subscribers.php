@@ -49,6 +49,7 @@ class Sesan_Test_Admin_Subscribers extends WP_UnitTestCase {
 	public function tear_down() {
 		$_GET     = array();
 		$_POST    = array();
+		$_FILES   = array();
 		$_REQUEST = array();
 		parent::tear_down();
 	}
@@ -363,5 +364,220 @@ class Sesan_Test_Admin_Subscribers extends WP_UnitTestCase {
 		$table->prepare_items();
 		$this->assertCount( 1, $table->items );
 		unset( $_REQUEST['s'] );
+	}
+
+	/**
+	 * Run a callable and capture the redirect location.
+	 *
+	 * @param callable $fn Callback.
+	 * @return string Location.
+	 */
+	private function redirect_of( callable $fn ): string {
+		$loc = '';
+		$cap = static function ( $l ) use ( &$loc ) {
+			$loc = $l;
+			return $l;
+		};
+		add_filter( 'wp_redirect', $cap, 5 );
+		$fn();
+		remove_filter( 'wp_redirect', $cap, 5 );
+		return $loc;
+	}
+
+	/**
+	 * Fake an uploaded file.
+	 *
+	 * @param string $contents Body.
+	 * @param int    $error    Upload error.
+	 */
+	private function fake_upload( string $contents, int $error = UPLOAD_ERR_OK ) {
+		$tmp = wp_tempnam( 'sesan-csv' );
+		file_put_contents( $tmp, $contents ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		$_FILES['csv'] = array(
+			'name'     => 'subs.csv',
+			'type'     => 'text/csv',
+			'tmp_name' => $tmp,
+			'error'    => $error,
+			'size'     => strlen( $contents ),
+		);
+		add_filter( 'sesan_import_is_uploaded_file', '__return_true' );
+	}
+
+	/**
+	 * Import row outcomes.
+	 */
+	public function test_import_rows_counts_and_states() {
+		Sesan_Subscribers::create( 'pend@example.com', 'pending' );
+		Sesan_Subscribers::create( 'named@example.com', 'active', 'Keep', 'Me' );
+		$rows = array(
+			array(
+				'email'      => 'New@Example.com',
+				'first_name' => '  Ann  ',
+				'last_name'  => 'Lee',
+			),
+			array(
+				'email'      => 'pend@example.com',
+				'first_name' => 'Pat',
+				'last_name'  => '',
+			),
+			array(
+				'email'      => 'named@example.com',
+				'first_name' => 'Other',
+				'last_name'  => 'Name',
+			),
+			array(
+				'email'      => 'bad',
+				'first_name' => '',
+				'last_name'  => '',
+			),
+			array(
+				'email'      => 'new@example.com',
+				'first_name' => 'Dup',
+				'last_name'  => '',
+			),
+		);
+		$this->assertSame(
+			array(
+				'added'    => 1,
+				'updated'  => 1,
+				'existing' => 1,
+				'invalid'  => 1,
+			),
+			Sesan_Admin_Subscribers::import_rows( $rows )
+		);
+		$new = Sesan_Subscribers::find_by_email( 'new@example.com' );
+		$this->assertSame( 'active', $new->status );
+		$this->assertNotEmpty( $new->confirmed_at );
+		$this->assertSame( 'Ann', $new->first_name );
+		$pend = Sesan_Subscribers::find_by_email( 'pend@example.com' );
+		$this->assertSame( 'pending', $pend->status );
+		$this->assertSame( 'Pat', $pend->first_name );
+		$named = Sesan_Subscribers::find_by_email( 'named@example.com' );
+		$this->assertSame( 'Keep', $named->first_name );
+		$this->assertSame( 'Me', $named->last_name );
+		$this->assertSame( array(), $this->events() );
+		$this->assertCount( 0, $GLOBALS['phpmailer']->mock_sent );
+	}
+
+	/**
+	 * Import handler: nonce, capability, success.
+	 */
+	public function test_import_handler_requires_nonce_and_cap() {
+		$this->fake_upload( "email,first_name\na@example.com,Ann\n" );
+		$_REQUEST['_wpnonce'] = wp_create_nonce( 'sesan_import' );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+		try {
+			Sesan_Admin_Subscribers::handle_import();
+			$this->fail( 'Expected wp_die.' );
+		} catch ( WPDieException $e ) {
+			$this->assertNull( Sesan_Subscribers::find_by_email( 'a@example.com' ) );
+		}
+		$this->be_admin();
+		$_REQUEST['_wpnonce'] = 'bad';
+		try {
+			Sesan_Admin_Subscribers::handle_import();
+			$this->fail( 'Expected wp_die.' );
+		} catch ( WPDieException $e ) {
+			$this->assertNull( Sesan_Subscribers::find_by_email( 'a@example.com' ) );
+		}
+		$_REQUEST['_wpnonce'] = wp_create_nonce( 'sesan_import' );
+		$loc                  = $this->redirect_of( array( Sesan_Admin_Subscribers::class, 'handle_import' ) );
+		$this->assertStringContainsString( 'sesan_notice=imported', $loc );
+		$this->assertStringContainsString( 'added=1', $loc );
+		$this->assertSame( 'Ann', Sesan_Subscribers::find_by_email( 'a@example.com' )->first_name );
+	}
+
+	/**
+	 * Import handler rejects bad uploads.
+	 */
+	public function test_import_handler_rejects_too_large() {
+		$this->be_admin();
+		$_REQUEST['_wpnonce'] = wp_create_nonce( 'sesan_import' );
+
+		$this->fake_upload( "email\na@example.com\n" . str_repeat( 'x', 2 * MB_IN_BYTES ) );
+		$loc = $this->redirect_of( array( Sesan_Admin_Subscribers::class, 'handle_import' ) );
+		$this->assertStringContainsString( 'sesan_notice=import_too_large', $loc );
+		$this->assertNull( Sesan_Subscribers::find_by_email( 'a@example.com' ) );
+
+		$this->fake_upload( "email\na@example.com\n", UPLOAD_ERR_NO_FILE );
+		$loc = $this->redirect_of( array( Sesan_Admin_Subscribers::class, 'handle_import' ) );
+		$this->assertStringContainsString( 'sesan_notice=import_no_file', $loc );
+
+		$this->fake_upload( "email\na@example.com\n" );
+		remove_filter( 'sesan_import_is_uploaded_file', '__return_true' );
+		$loc = $this->redirect_of( array( Sesan_Admin_Subscribers::class, 'handle_import' ) );
+		$this->assertStringContainsString( 'sesan_notice=import_no_file', $loc );
+
+		$this->fake_upload( "name\nAnn\n" );
+		$loc = $this->redirect_of( array( Sesan_Admin_Subscribers::class, 'handle_import' ) );
+		$this->assertStringContainsString( 'sesan_notice=import_no_email_column', $loc );
+
+		unset( $_FILES['csv'] );
+		$loc = $this->redirect_of( array( Sesan_Admin_Subscribers::class, 'handle_import' ) );
+		$this->assertStringContainsString( 'sesan_notice=import_no_file', $loc );
+		remove_filter( 'sesan_import_is_uploaded_file', '__return_true' );
+	}
+
+	/**
+	 * Export output.
+	 */
+	public function test_export_handler_outputs_csv_with_defused_cells() {
+		$this->be_admin();
+		$_REQUEST['_wpnonce'] = wp_create_nonce( 'sesan_export' );
+		Sesan_Subscribers::create( 'a@example.com', 'active', '=cmd', 'Lee' );
+		Sesan_Subscribers::create( 'b@example.com', 'pending' );
+		ob_start();
+		Sesan_Admin_Subscribers::handle_export();
+		$out = (string) ob_get_clean();
+		$this->assertStringStartsWith( "\xEF\xBB\xBFemail,first_name,last_name,status,subscribed,confirmed\n", $out );
+		$this->assertStringContainsString( "a@example.com,'=cmd,Lee,active,", $out );
+		$this->assertStringContainsString( 'b@example.com,,,pending,', $out );
+		$this->assertLessThan( strpos( $out, 'b@example.com' ), strpos( $out, 'a@example.com' ) );
+	}
+
+	/**
+	 * Export needs capability and nonce.
+	 */
+	public function test_export_requires_cap() {
+		$_REQUEST['_wpnonce'] = wp_create_nonce( 'sesan_export' );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+		try {
+			Sesan_Admin_Subscribers::handle_export();
+			$this->fail( 'Expected wp_die.' );
+		} catch ( WPDieException $e ) {
+			$this->assertTrue( true );
+		}
+		$this->be_admin();
+		$_REQUEST['_wpnonce'] = 'bad';
+		try {
+			Sesan_Admin_Subscribers::handle_export();
+			$this->fail( 'Expected wp_die.' );
+		} catch ( WPDieException $e ) {
+			$this->assertTrue( true );
+		}
+	}
+
+	/**
+	 * Page shows import form, export link and the result notice.
+	 */
+	public function test_import_section_and_export_link_render() {
+		$this->be_admin();
+		set_current_screen( 'toplevel_page_sesan-subscribers' );
+		$_GET['sesan_notice'] = 'imported';
+		$_GET['added']        = '3';
+		$_GET['updated']      = '2';
+		$_GET['existing']     = '1';
+		$_GET['invalid']      = '4';
+		ob_start();
+		Sesan_Admin_Subscribers::render_page();
+		$html = (string) ob_get_clean();
+		$this->assertStringContainsString( 'multipart/form-data', $html );
+		$this->assertStringContainsString( 'value="sesan_import"', $html );
+		$this->assertStringContainsString( 'name="csv"', $html );
+		$this->assertStringContainsString( 'accept=".csv,text/csv"', $html );
+		$this->assertStringContainsString( 'action=sesan_export', $html );
+		$this->assertStringContainsString( '_wpnonce=' . wp_create_nonce( 'sesan_export' ), $html );
+		$this->assertStringContainsString( 'Imported: 3 added, 2 updated, 1 already subscribed, 4 invalid.', $html );
+		$this->assertStringContainsString( 'Imported subscribers are active immediately and receive no confirmation email.', $html );
 	}
 }
