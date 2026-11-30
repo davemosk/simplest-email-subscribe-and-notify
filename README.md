@@ -14,11 +14,14 @@ Simplicity is the governing value. When in doubt, it is left out.
 - Always-on anti-abuse: honeypot, minimum form time, per-IP rate limit. Optional Cloudflare Turnstile.
 - Identical signup response for new, pending and active addresses (no enumeration).
 - Admin: Settings > Subscribe and Notify, and a top-level Subscribers menu. Per-post "Don't notify subscribers" toggle with send status and retry.
+- Optional first name on the signup form (setting "Ask for first name on the signup form", default on). Subscribers can change it on the manage page.
+- Configurable greeting (setting "Greeting", default `Hi {first_name},`) at the top of each email. Empty means no greeting line. Without a first name, `{first_name}` and the spaces and commas before it are removed, so `Kia ora {first_name}` becomes `Kia ora`.
+- CSV import and export on the Subscribers screen (see below).
 - Privacy policy text, data exporter and eraser. Uninstall removes all data on every site.
 
 ## What it does not do
 
-No open or click tracking, no categories or digests, no multiple lists, no network-wide settings, no SMTP of its own, no raw HTML templates, no CSV import/export, no newsletters unrelated to a post. It never notifies for posts first published before activation, imports, password-protected posts, pages or custom post types.
+No open or click tracking, no categories or digests, no multiple lists, no network-wide settings, no SMTP of its own, no raw HTML templates, no newsletters unrelated to a post. It never notifies for posts first published before activation, imports, password-protected posts, pages or custom post types.
 
 ## Email delivery
 
@@ -31,7 +34,20 @@ Confirmation emails (signup, admin invite, change of address) are not sent durin
 - `sesan_use_sendmail` (bool, default `true`): return `false` to leave PHP `mail()` alone instead of switching the plugin's own emails to `sendmail_path`.
 - `sesan_sendmail_path` (string): the sendmail command to use. Defaults to `sendmail_path` when it is set, `popen()` is available, the binary is inside `open_basedir` (if set) and executable; otherwise `''`, which means no switch.
 
-Placeholders in the subject, intro, button label, footer and postal address: `{site_name}`, `{post_title}`, `{post_url}`, `{post_excerpt}`, `{manage_url}`, `{unsubscribe_url}`. Unknown placeholders are left as typed.
+Placeholders in the subject, intro, button label, footer and postal address: `{site_name}`, `{post_title}`, `{post_url}`, `{post_excerpt}`, `{manage_url}`, `{unsubscribe_url}`. Unknown placeholders are left as typed. `{first_name}` is also available in the greeting, intro and footer.
+
+## CSV import and export
+
+Subscribers > "Import subscribers" takes a CSV of up to 2 MB (comma, semicolon or tab separated). Save it as UTF-8, otherwise names in other encodings are dropped. The first row must be a header; matching ignores case, spaces, `_` and `-`:
+
+- email: `email`, `e-mail`, `emailaddress`, `mail`, `subscriberemail`
+- first name: `firstname`, `first`, `givenname`, `fname`
+- last name: `lastname`, `last`, `surname`, `familyname`, `lname`
+- full name: `name`, `fullname`, `subscribername` (split at the first space, only when there are no separate first/last columns)
+
+Imported people are active immediately and receive no email: consent is assumed, so import only people who agreed. Existing subscribers keep their status and only have missing names filled in. Invalid and duplicate rows are skipped, and a summary notice is shown.
+
+"Export CSV" downloads `email,first_name,last_name,status,subscribed,confirmed` as UTF-8 with a BOM. Cells that start with `=`, `+`, `-`, `@`, tab or CR are prefixed with `'` to defuse spreadsheet formulas.
 
 ## Server cron
 

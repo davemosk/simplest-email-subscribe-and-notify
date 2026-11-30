@@ -4,7 +4,7 @@ Tags: subscribe, email, notification, newsletter, new post
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 0.1.0
+Stable tag: 0.2.0
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -26,7 +26,8 @@ It is deliberately small. There are no campaigns, segments, automations, analyti
 * Per-post "Don't notify subscribers" checkbox, with sent / failed counts and a "Retry failed" button after publishing.
 * Spam protection that is always on: honeypot, minimum time on form, and a per-IP rate limit. Optional Cloudflare Turnstile.
 * The signup response is identical whether or not an address is already subscribed, so addresses cannot be enumerated.
-* A subscribers screen to search, add and delete subscribers.
+* Optional first name on the signup form, and a configurable greeting at the top of each email (for example `Kia ora {first_name}`).
+* A subscribers screen to search, add and delete subscribers, with CSV import and export.
 * Privacy policy text, personal data exporter and eraser.
 * Works on multisite. Every site has its own subscribers, settings and template.
 
@@ -88,11 +89,31 @@ Yes. Mail clients that support RFC 8058 unsubscribe immediately through the `Lis
 
 The signup form posts to `wp-admin/admin-post.php`, which must be reachable by logged-out visitors. Some security plugins and server rules that harden wp-admin block it; allow `admin-post.php` through.
 
+= How do I move subscribers from another plugin? =
+
+1. In the old plugin, export your subscribers as a CSV file. Save it as UTF-8 (names in other encodings are dropped).
+2. Go to Subscribers and use "Import subscribers" to upload the file (2 MB maximum). Commas, semicolons and tabs are detected.
+3. The first row must be a header. Recognised column names (case, spaces, `_` and `-` are ignored): email (`email`, `e-mail`, `emailaddress`, `mail`, `subscriberemail`), first name (`firstname`, `first`, `givenname`, `fname`), last name (`lastname`, `last`, `surname`, `familyname`, `lname`) and full name (`name`, `fullname`, `subscribername`). A full-name column is split at the first space, and only when there are no separate first and last name columns.
+4. Imported people are active immediately and no email is sent, because consent is assumed. Only import people who agreed to hear from you.
+5. Existing subscribers are not changed, apart from filling in a missing first or last name. Invalid and duplicate rows are skipped, and a summary is shown.
+
+Use "Export CSV" on the same screen to get your list back out (email, first_name, last_name, status, subscribed, confirmed).
+
+= Can I personalise the greeting? =
+
+Yes. Under Settings > Subscribe and Notify, edit "Greeting". The default is `Hi {first_name},`. Try `Kia ora {first_name}`. If a subscriber has no first name, `{first_name}` and any spaces or commas before it are removed, so "Kia ora {first_name}" becomes "Kia ora". Leave the field empty for no greeting line. `{first_name}` also works in the intro and footer. To stop asking for a first name, untick "Ask for first name on the signup form". Subscribers can change their first name on the manage page.
+
 = Is any data sent to third parties? =
 
 Only if you enable Cloudflare Turnstile. See "External service" above.
 
 == Changelog ==
+
+= 0.2.0 =
+* New: optional first name on the signup form, stored with the subscriber and editable on the manage page.
+* New: configurable greeting with `{first_name}`, also available in the intro and footer.
+* New: CSV import and export of subscribers on the Subscribers screen.
+* Upgrade note: existing sites will start each email with the default greeting "Hi {first_name}," (or "Hi," when there is no name). Change or clear it under Settings > Subscribe and Notify.
 
 = 0.1.0 =
 * First release.
