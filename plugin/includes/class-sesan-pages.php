@@ -104,7 +104,11 @@ class Sesan_Pages {
 						return self::do_unsubscribe( $sub );
 					}
 					if ( 'name' === $op ) {
-						return self::do_name( $sub, isset( $post['first_name'] ) && is_scalar( $post['first_name'] ) ? (string) $post['first_name'] : '' );
+						return self::do_name(
+							$sub,
+							isset( $post['first_name'] ) && is_scalar( $post['first_name'] ) ? (string) $post['first_name'] : '',
+							isset( $post['last_name'] ) && is_scalar( $post['last_name'] ) ? (string) $post['last_name'] : null
+						);
 					}
 					if ( 'change' === $op ) {
 						return self::do_request_change( $sub, $url, isset( $post['new_email'] ) && is_scalar( $post['new_email'] ) ? (string) $post['new_email'] : '' );
@@ -254,9 +258,14 @@ class Sesan_Pages {
 			'<strong>' . esc_html( $sub->email ) . '</strong>'
 		) . '</p>';
 		$body .= self::form( $url, __( 'Unsubscribe', 'simplest-email-subscribe-and-notify' ), 'unsubscribe' );
-		$body .= '<h2>' . esc_html__( 'Your first name', 'simplest-email-subscribe-and-notify' ) . '</h2>';
+		$body .= '<h2>' . esc_html__( 'Your name', 'simplest-email-subscribe-and-notify' ) . '</h2>';
 		$name  = '<p><label for="sesan-first-name">' . esc_html__( 'First name', 'simplest-email-subscribe-and-notify' ) . '</label>'
 			. '<input type="text" id="sesan-first-name" name="first_name" maxlength="100" autocomplete="given-name" value="' . esc_attr( (string) $sub->first_name ) . '"></p>';
+		// Last name is shown when the site collects it, or when one is stored (so it can be seen and cleared).
+		if ( Sesan_Settings::get( 'ask_last_name' ) || '' !== (string) ( $sub->last_name ?? '' ) ) {
+			$name .= '<p><label for="sesan-last-name">' . esc_html__( 'Last name', 'simplest-email-subscribe-and-notify' ) . '</label>'
+				. '<input type="text" id="sesan-last-name" name="last_name" maxlength="100" autocomplete="family-name" value="' . esc_attr( (string) $sub->last_name ) . '"></p>';
+		}
 		$body .= self::form( $url, __( 'Save name', 'simplest-email-subscribe-and-notify' ), 'name', $name );
 		$body .= '<h2>' . esc_html__( 'Change email', 'simplest-email-subscribe-and-notify' ) . '</h2>';
 		$field = '<p><label for="sesan-new-email">' . esc_html__( 'New email address', 'simplest-email-subscribe-and-notify' ) . '</label>'
@@ -268,12 +277,17 @@ class Sesan_Pages {
 	/**
 	 * Update the first name (POST from manage). An empty value clears it.
 	 *
-	 * @param object $sub Subscriber.
-	 * @param string $raw Submitted name.
+	 * @param object      $sub      Subscriber.
+	 * @param string      $raw      Submitted first name.
+	 * @param string|null $raw_last Submitted last name, or null when the form had no last-name field.
 	 * @return array
 	 */
-	private static function do_name( object $sub, string $raw ): array {
-		Sesan_Subscribers::set_names( (int) $sub->id, Sesan_Subscribers::normalize_name( $raw ), null );
+	private static function do_name( object $sub, string $raw, ?string $raw_last = null ): array {
+		Sesan_Subscribers::set_names(
+			(int) $sub->id,
+			Sesan_Subscribers::normalize_name( $raw ),
+			null === $raw_last ? null : Sesan_Subscribers::normalize_name( $raw_last )
+		);
 		return self::page(
 			__( 'Name updated', 'simplest-email-subscribe-and-notify' ),
 			'<p>' . esc_html__( 'Your name has been updated.', 'simplest-email-subscribe-and-notify' ) . '</p>'

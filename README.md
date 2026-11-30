@@ -14,7 +14,7 @@ Simplicity is the governing value. When in doubt, it is left out.
 - Always-on anti-abuse: honeypot, minimum form time, per-IP rate limit. Optional Cloudflare Turnstile.
 - Identical signup response for new, pending and active addresses (no enumeration).
 - Admin: Settings > Subscribe and Notify, and a top-level Subscribers menu. Per-post "Don't notify subscribers" toggle with send status and retry.
-- Optional first name on the signup form (setting "Ask for first name on the signup form", default on). Subscribers can change it on the manage page.
+- Optional first name on the signup form (setting "Ask for first name on the signup form", default on) and optional last name ("Ask for last name on the signup form", default off). Subscribers can change them on the manage page. The last name is for knowing who your subscribers are; it isn't used in emails.
 - Configurable greeting (setting "Greeting", default `Hi {first_name},`) at the top of each email. Empty means no greeting line. Without a first name, `{first_name}` and the spaces and commas before it are removed, so `Kia ora {first_name}` becomes `Kia ora`. Confirmation emails for new signups use the greeting without a name. `{first_name}` placed first in a sentence (`{first_name}, welcome`) leaves `, welcome` when there is no name, so use it only in the greeting.
 - CSV import and export on the Subscribers screen (see below).
 - Privacy policy text, data exporter and eraser. Uninstall removes all data on every site.

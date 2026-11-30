@@ -256,4 +256,15 @@ class Sesan_Test_Admin_Settings extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'Automatic (recommended). Detected: a local proxy', $html );
 		$this->assertStringContainsString( 'If that proxy adds X-Forwarded-For, choose &quot;Behind another proxy or load balancer&quot;', $html );
 	}
+
+	/**
+	 * The ask-for-last-name checkbox renders with a hidden 0.
+	 */
+	public function test_ask_last_name_checkbox_renders() {
+		ob_start();
+		Sesan_Admin_Settings::field_ask_first_name();
+		$html = (string) ob_get_clean();
+		$this->assertStringContainsString( 'name="sesan_settings[ask_last_name]" value="0"', $html );
+		$this->assertStringContainsString( 'Ask for last name on the signup form', $html );
+	}
 }

@@ -183,17 +183,24 @@ class Sesan_Admin_Settings {
 	}
 
 	/**
-	 * Ask-for-first-name checkbox. The hidden 0 makes an unchecked box save false.
+	 * Ask-for-name checkboxes. The hidden 0 makes an unchecked box save false.
 	 *
 	 * @return void
 	 */
 	public static function field_ask_first_name(): void {
-		printf(
-			'<input type="hidden" name="%1$s[ask_first_name]" value="0" /><label><input type="checkbox" name="%1$s[ask_first_name]" value="1"%2$s /> %3$s</label>',
-			esc_attr( Sesan_Settings::OPTION ),
-			checked( ! empty( Sesan_Settings::get( 'ask_first_name' ) ), true, false ),
-			esc_html__( 'Ask for first name on the signup form', 'simplest-email-subscribe-and-notify' )
+		$boxes = array(
+			'ask_first_name' => __( 'Ask for first name on the signup form', 'simplest-email-subscribe-and-notify' ),
+			'ask_last_name'  => __( 'Ask for last name on the signup form', 'simplest-email-subscribe-and-notify' ),
 		);
+		foreach ( $boxes as $key => $label ) {
+			printf(
+				'<p><input type="hidden" name="%1$s[%2$s]" value="0" /><label><input type="checkbox" name="%1$s[%2$s]" value="1"%3$s /> %4$s</label></p>',
+				esc_attr( Sesan_Settings::OPTION ),
+				esc_attr( $key ),
+				checked( ! empty( Sesan_Settings::get( $key ) ), true, false ),
+				esc_html( $label )
+			);
+		}
 	}
 
 	/**

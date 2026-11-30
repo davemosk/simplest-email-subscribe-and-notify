@@ -4,7 +4,7 @@ Tags: subscribe, email, notification, newsletter, new post
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 0.3.1
+Stable tag: 0.4.0
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -26,7 +26,7 @@ It is deliberately small. There are no campaigns, segments, automations, analyti
 * Per-post "Don't notify subscribers" checkbox, with sent / failed counts and a "Retry failed" button after publishing.
 * Spam protection that is always on: honeypot, minimum time on form, and a per-IP rate limit. Optional Cloudflare Turnstile.
 * The signup response is identical whether or not an address is already subscribed, so addresses cannot be enumerated.
-* Optional first name on the signup form, and a configurable greeting at the top of each email (for example `Kia ora {first_name}`).
+* Optional first and last name on the signup form (last name is off by default), and a configurable greeting at the top of each email (for example `Kia ora {first_name}`).
 * A subscribers screen to search, add and delete subscribers, with CSV import and export.
 * Privacy policy text, personal data exporter and eraser.
 * Works on multisite. Every site has its own subscribers, settings and template.
@@ -104,13 +104,16 @@ Use "Export CSV" on the same screen to get your list back out (email, first_name
 
 = Can I personalise the greeting? =
 
-Yes. Under Settings > Subscribe and Notify, edit "Greeting". The default is `Hi {first_name},`. Try `Kia ora {first_name}`. If a subscriber has no first name, `{first_name}` and any spaces or commas before it are removed, so "Kia ora {first_name}" becomes "Kia ora". Leave the field empty for no greeting line. `{first_name}` also works in the intro and footer. To stop asking for a first name, untick "Ask for first name on the signup form". Subscribers can change their first name on the manage page. Confirmation emails for new signups use the greeting without a name. `{first_name}` placed first in a sentence (`{first_name}, welcome`) leaves `, welcome` when there is no name, so use it only in the greeting.
+Yes. Under Settings > Subscribe and Notify, edit "Greeting". The default is `Hi {first_name},`. Try `Kia ora {first_name}`. If a subscriber has no first name, `{first_name}` and any spaces or commas before it are removed, so "Kia ora {first_name}" becomes "Kia ora". Leave the field empty for no greeting line. `{first_name}` also works in the intro and footer. To stop asking for a first name, untick "Ask for first name on the signup form". Subscribers can change their first name on the manage page. To also collect a last name (it isn't used in emails), tick "Ask for last name on the signup form". Confirmation emails for new signups use the greeting without a name. `{first_name}` placed first in a sentence (`{first_name}, welcome`) leaves `, welcome` when there is no name, so use it only in the greeting.
 
 = Is any data sent to third parties? =
 
 Only if you enable Cloudflare Turnstile. See "External service" above.
 
 == Changelog ==
+
+= 0.4.0 =
+* New: optional last name on the signup form (setting "Ask for last name on the signup form", off by default). It is stored with the subscriber, shown in the admin list and CSV export, editable on the manage page, and not used in emails.
 
 = 0.3.1 =
 * Security: Automatic no longer reads X-Forwarded-For behind a local proxy, because a proxy that doesn't append to it passes the client's value through. It shows a warning there instead; choose "Behind another proxy or load balancer" if your proxy appends to X-Forwarded-For.

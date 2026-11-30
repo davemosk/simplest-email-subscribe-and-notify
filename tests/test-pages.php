@@ -396,7 +396,7 @@ class Sesan_Test_Pages extends WP_UnitTestCase {
 		$this->assertSame( 'Ann', $this->row( $sub->id )->first_name );
 
 		$view = $this->go( 'GET', $url );
-		$this->assertStringContainsString( 'Your first name', $view['body'] );
+		$this->assertStringContainsString( '<h2>Your name</h2>', $view['body'] );
 		$this->assertStringContainsString( 'name="first_name"', $view['body'] );
 		$this->assertStringContainsString( 'value="Ann"', $view['body'] );
 		$this->assertStringContainsString( 'maxlength="100"', $view['body'] );
@@ -417,5 +417,46 @@ class Sesan_Test_Pages extends WP_UnitTestCase {
 		$this->assertSame( 'Keep', $this->row( $sub->id )->first_name );
 		$this->go( 'POST', Sesan_Links::url( 'unsubscribe', $sub ), array( 'op' => 'name', 'first_name' => 'X' ) );
 		$this->assertNull( $this->row( $sub->id ) );
+	}
+
+	public function test_manage_last_name_shown_when_collected_and_updatable() {
+		update_option( Sesan_Settings::OPTION, array( 'ask_last_name' => true ) );
+		$sub  = Sesan_Subscribers::create( $this->email(), 'active', 'Ann', 'Old' );
+		$url  = Sesan_Links::url( 'manage', $sub );
+		$view = $this->go( 'GET', $url );
+		$this->assertStringContainsString( 'name="last_name"', $view['body'] );
+		$this->assertStringContainsString( 'value="Old"', $view['body'] );
+		$this->assertStringContainsString( 'autocomplete="family-name"', $view['body'] );
+
+		$this->go( 'POST', $url, array( 'op' => 'name', 'first_name' => 'Ann', 'last_name' => ' <b>Lee</b> ' ) );
+		$this->assertSame( 'Lee', $this->row( $sub->id )->last_name );
+		$this->assertSame( 'Ann', $this->row( $sub->id )->first_name );
+
+		$this->go( 'POST', $url, array( 'op' => 'name', 'first_name' => 'Ann' ) );
+		$this->assertSame( 'Lee', $this->row( $sub->id )->last_name, 'A form without the last-name field leaves it alone.' );
+
+		$this->go( 'POST', $url, array( 'op' => 'name', 'first_name' => 'Ann', 'last_name' => '' ) );
+		$this->assertSame( '', $this->row( $sub->id )->last_name, 'An empty last-name field clears it.' );
+		$this->assertSame( 'Ann', $this->row( $sub->id )->first_name );
+	}
+
+	public function test_manage_last_name_hidden_when_not_collected_and_empty() {
+		$sub  = Sesan_Subscribers::create( $this->email(), 'active', 'Ann' );
+		$view = $this->go( 'GET', Sesan_Links::url( 'manage', $sub ) );
+		$this->assertStringNotContainsString( 'name="last_name"', $view['body'] );
+
+		$with = Sesan_Subscribers::create( $this->email(), 'active', 'Bo', 'Imported' );
+		$view = $this->go( 'GET', Sesan_Links::url( 'manage', $with ) );
+		$this->assertStringContainsString( 'name="last_name"', $view['body'], 'A stored last name can always be seen and cleared.' );
+	}
+
+	public function test_manage_last_name_value_is_escaped() {
+		global $wpdb;
+		$sub = Sesan_Subscribers::create( $this->email(), 'active', 'Ann', 'x' );
+		// Store a hostile value directly, bypassing normalisation, to prove output escaping.
+		$wpdb->update( Sesan_Install::subscribers_table(), array( 'last_name' => '"><script>x</script>' ), array( 'id' => $sub->id ) );
+		$view = $this->go( 'GET', Sesan_Links::url( 'manage', $sub ) );
+		$this->assertStringNotContainsString( '<script>x</script>', $view['body'] );
+		$this->assertStringContainsString( 'value="&quot;&gt;&lt;script&gt;x&lt;/script&gt;"', $view['body'] );
 	}
 }
