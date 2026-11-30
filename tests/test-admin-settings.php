@@ -167,6 +167,12 @@ class Sesan_Test_Admin_Settings extends WP_UnitTestCase {
 		$this->assertStringContainsString( '<code>{first_name}</code>', $html );
 	}
 
+	public function test_settings_page_renders_signoff_textarea() {
+		$html = $this->render();
+		$this->assertMatchesRegularExpression( '/<textarea id="sesan_signoff" name="sesan_settings\[signoff\]"[^>]*><\/textarea>/', $html );
+		$this->assertLessThan( strpos( $html, 'id="sesan_footer"' ), strpos( $html, 'id="sesan_signoff"' ) );
+	}
+
 	public function test_page_content_and_links() {
 		$_SERVER['REMOTE_ADDR']           = '203.0.113.5';
 		$_SERVER['HTTP_CF_CONNECTING_IP'] = '198.51.100.7';

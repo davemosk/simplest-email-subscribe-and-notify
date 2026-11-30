@@ -103,6 +103,7 @@ class Sesan_Admin_Settings {
 			'subject'        => array( __( 'Subject', 'simplest-email-subscribe-and-notify' ), false ),
 			'intro'          => array( __( 'Intro', 'simplest-email-subscribe-and-notify' ), true ),
 			'button_label'   => array( __( 'Button label', 'simplest-email-subscribe-and-notify' ), false ),
+			'signoff'        => array( __( 'Signoff', 'simplest-email-subscribe-and-notify' ), true ),
 			'footer'         => array( __( 'Footer', 'simplest-email-subscribe-and-notify' ), true ),
 			'postal_address' => array( __( 'Postal address', 'simplest-email-subscribe-and-notify' ), true ),
 		);
@@ -326,6 +327,9 @@ class Sesan_Admin_Settings {
 			printf( '<textarea id="sesan_%1$s" name="%2$s" rows="3" class="large-text">%3$s</textarea>', esc_attr( $key ), esc_attr( $name ), esc_textarea( $value ) );
 		} else {
 			printf( '<input type="text" id="sesan_%1$s" name="%2$s" value="%3$s" class="regular-text" />', esc_attr( $key ), esc_attr( $name ), esc_attr( $value ) );
+		}
+		if ( 'signoff' === $key ) {
+			echo '<p class="description">' . esc_html__( 'Optional. Shown below the button in post notification emails, for example "Ngā mihi" and your name on the next line. Leave empty for none.', 'simplest-email-subscribe-and-notify' ) . '</p>';
 		}
 		if ( 'greeting' === $key ) {
 			echo '<p class="description">' . esc_html__( 'Use {first_name}. If a subscriber has no first name, it is left out: "Kia ora {first_name}" becomes "Kia ora".', 'simplest-email-subscribe-and-notify' ) . '</p>';

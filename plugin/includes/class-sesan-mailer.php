@@ -131,10 +131,11 @@ class Sesan_Mailer {
 	 * @return array
 	 */
 	private static function render_vars( array $vars ): array {
-		$intro  = (string) Sesan_Settings::get( 'intro' );
-		$label  = (string) Sesan_Settings::get( 'button_label' );
-		$footer = (string) Sesan_Settings::get( 'footer' );
-		$postal = (string) Sesan_Settings::get( 'postal_address' );
+		$intro   = (string) Sesan_Settings::get( 'intro' );
+		$label   = (string) Sesan_Settings::get( 'button_label' );
+		$signoff = (string) Sesan_Settings::get( 'signoff' );
+		$footer  = (string) Sesan_Settings::get( 'footer' );
+		$postal  = (string) Sesan_Settings::get( 'postal_address' );
 
 		$greeting = self::render_greeting( (string) Sesan_Settings::get( 'greeting' ), $vars['first_name'] ?? '' );
 
@@ -146,6 +147,7 @@ class Sesan_Mailer {
 				'excerpt_html'        => esc_html( $vars['post_excerpt'] ),
 				'button_url'          => $vars['post_url'],
 				'button_label_html'   => self::fill( $label, $vars, 'html' ),
+				'signoff_html'        => self::fill( trim( $signoff ), $vars, 'html' ),
 				'footer_html'         => self::fill( $footer, $vars, 'html' ),
 				'manage_url'          => $vars['manage_url'],
 				'unsubscribe_url'     => $vars['unsubscribe_url'],
@@ -160,6 +162,7 @@ class Sesan_Mailer {
 			$vars['post_title'],
 			$vars['post_excerpt'],
 			self::fill( $label, $vars, 'text' ) . ': ' . $vars['post_url'],
+			self::fill( trim( $signoff ), $vars, 'text' ),
 			self::fill( $footer, $vars, 'text' ),
 			__( 'Manage your subscription', 'simplest-email-subscribe-and-notify' ) . ': ' . $vars['manage_url'],
 			__( 'Unsubscribe', 'simplest-email-subscribe-and-notify' ) . ': ' . $vars['unsubscribe_url'],

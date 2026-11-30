@@ -4,7 +4,7 @@ Tags: subscribe, email, notification, newsletter, new post
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 0.6.2
+Stable tag: 0.7.0
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -119,6 +119,9 @@ Yes. Under Settings > Subscribe and Notify, edit "Greeting". The default is `Hi 
 Only if you enable Cloudflare Turnstile. See "External service" above.
 
 == Changelog ==
+
+= 0.7.0 =
+* New: optional signoff (Settings > Subscribe and Notify > Email > Signoff), shown below the button in post notification emails, for example "Ngā mihi" with your name on the next line. Empty by default.
 
 = 0.6.2 =
 * Change: a confirmation link opened by someone already subscribed now says "You're already subscribed".

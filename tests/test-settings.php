@@ -90,6 +90,12 @@ class Sesan_Test_Settings extends WP_UnitTestCase {
 		$this->assertFalse( Sesan_Settings::sanitize( array( 'ask_last_name' => '0' ) )['ask_last_name'] );
 	}
 
+	public function test_signoff_default_empty_and_keeps_lines() {
+		$this->assertSame( '', Sesan_Settings::defaults()['signoff'] );
+		$out = Sesan_Settings::sanitize( array( 'signoff' => "Ngā mihi\n<b>Dave</b>" ) );
+		$this->assertSame( "Ngā mihi\nDave", $out['signoff'] );
+	}
+
 	public function test_sanitize_from_and_reply_to() {
 		$d = Sesan_Settings::defaults();
 		$this->assertSame( '', $d['from_name'] );

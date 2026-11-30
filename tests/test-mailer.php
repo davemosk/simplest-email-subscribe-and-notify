@@ -206,6 +206,26 @@ class Sesan_Test_Mailer extends WP_UnitTestCase {
 		$this->assertStringContainsString( '1 Main St', $r['html'] );
 	}
 
+	public function test_signoff_shown_after_button_only_when_set() {
+		$r = Sesan_Mailer::render_notification( $this->post(), $this->sub() );
+		$this->assertStringNotContainsString( 'Dave', $r['html'] );
+		update_option( Sesan_Settings::OPTION, array( 'signoff' => "Ngā mihi\nDave & {site_name}" ) );
+		$r = Sesan_Mailer::render_notification( $this->post(), $this->sub() );
+		$this->assertStringContainsString( "Ngā mihi<br />\nDave &amp; Test Blog", $r['html'] );
+		$this->assertGreaterThan( strpos( $r['html'], 'Read the post' ), strpos( $r['html'], 'Ngā mihi' ), 'Signoff comes after the button.' );
+		$this->assertLessThan( strpos( $r['html'], '<hr' ), strpos( $r['html'], 'Ngā mihi' ), 'Signoff comes before the footer.' );
+		$this->assertMatchesRegularExpression( '/Read the post: \S+\n\nNgā mihi\nDave & Test Blog\n\n/', $r['text'] );
+	}
+
+	public function test_signoff_not_in_confirmation_email() {
+		update_option( Sesan_Settings::OPTION, array( 'signoff' => 'Ngā mihi' ) );
+		$sub = Sesan_Subscribers::create( 'conf@example.com', 'pending' );
+		reset_phpmailer_instance();
+		$this->assertTrue( Sesan_Mailer::send_confirmation( $sub ) );
+		$mail = tests_retrieve_phpmailer_instance();
+		$this->assertStringNotContainsString( 'Ngā mihi', $mail->Body );
+	}
+
 	public function test_confirmation_has_ignore_line_and_no_unsubscribe() {
 		$sub = Sesan_Subscribers::create( 'new@example.com', 'pending' );
 		reset_phpmailer_instance();

@@ -38,6 +38,7 @@ class Sesan_Settings {
 			/* translators: Default email intro. Keep {site_name} exactly as it is. */
 			'intro'                => __( 'A new post has been published on {site_name}.', 'simplest-email-subscribe-and-notify' ),
 			'button_label'         => __( 'Read the post', 'simplest-email-subscribe-and-notify' ),
+			'signoff'              => '',
 			/* translators: Default email footer. Keep {site_name} exactly as it is. */
 			'footer'               => __( "You're receiving this because you subscribed to {site_name}.", 'simplest-email-subscribe-and-notify' ),
 			'postal_address'       => '',
@@ -83,7 +84,7 @@ class Sesan_Settings {
 			$out['ip_source'] = $input['ip_source'];
 		}
 
-		foreach ( array( 'turnstile_site_key', 'turnstile_secret_key', 'greeting', 'subject', 'intro', 'button_label', 'footer', 'postal_address' ) as $key ) {
+		foreach ( array( 'turnstile_site_key', 'turnstile_secret_key', 'greeting', 'subject', 'intro', 'button_label', 'signoff', 'footer', 'postal_address' ) as $key ) {
 			if ( isset( $input[ $key ] ) && is_scalar( $input[ $key ] ) ) {
 				$out[ $key ] = sanitize_textarea_field( (string) $input[ $key ] );
 			}

@@ -14,6 +14,7 @@
  * @var string $excerpt_html
  * @var string $button_url
  * @var string $button_label_html
+ * @var string $signoff_html
  * @var string $footer_html
  * @var string $manage_url
  * @var string $unsubscribe_url
@@ -45,6 +46,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 <p style="margin:0 0 24px;"><?php echo $excerpt_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped by the mailer. ?></p>
 <?php endif; ?>
 <p style="margin:0 0 24px;"><a href="<?php echo esc_url( $button_url ); ?>" style="display:inline-block;padding:12px 24px;background:#1d4ed8;color:#ffffff;text-decoration:none;border-radius:4px;"><?php echo $button_label_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped by the mailer. ?></a></p>
+<?php if ( isset( $signoff_html ) && '' !== $signoff_html ) : ?>
+<p style="margin:0 0 24px;"><?php echo $signoff_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped by the mailer. ?></p>
+<?php endif; ?>
 <hr style="border:0;border-top:1px solid #dddddd;margin:0 0 16px;">
 <?php if ( '' !== $footer_html ) : ?>
 <p style="margin:0 0 8px;font-size:13px;color:#666666;"><?php echo $footer_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped by the mailer. ?></p>
