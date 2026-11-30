@@ -1,0 +1,284 @@
+<?php
+/**
+ * Settings page: Settings > Subscribe and Notify.
+ *
+ * Licensed under the MIT License. See LICENSE for details.
+ *
+ * @package simplest-email-subscribe-and-notify
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Admin settings page, test email and SMTP warning.
+ */
+class Sesan_Admin_Settings {
+
+	const SLUG = 'sesan-settings';
+
+	/**
+	 * Register hooks.
+	 *
+	 * @return void
+	 */
+	public static function register(): void {
+		add_action( 'admin_menu', array( __CLASS__, 'add_menu' ) );
+		add_action( 'admin_init', array( __CLASS__, 'register_settings' ) );
+		add_action( 'admin_post_sesan_test_email', array( __CLASS__, 'handle_test_email' ) );
+		add_filter( 'plugin_action_links_' . plugin_basename( SESAN_FILE ), array( __CLASS__, 'action_links' ) );
+	}
+
+	/**
+	 * Add the menu entry under Settings.
+	 *
+	 * @return void
+	 */
+	public static function add_menu(): void {
+		add_options_page(
+			__( 'Subscribe and Notify', 'simplest-email-subscribe-and-notify' ),
+			__( 'Subscribe and Notify', 'simplest-email-subscribe-and-notify' ),
+			'manage_options',
+			self::SLUG,
+			array( __CLASS__, 'render_page' )
+		);
+	}
+
+	/**
+	 * Add a Settings link on the Plugins screen.
+	 *
+	 * @param array $links Existing links.
+	 * @return array
+	 */
+	public static function action_links( array $links ): array {
+		$url = admin_url( 'options-general.php?page=' . self::SLUG );
+		array_unshift( $links, '<a href="' . esc_url( $url ) . '">' . esc_html__( 'Settings', 'simplest-email-subscribe-and-notify' ) . '</a>' );
+		return $links;
+	}
+
+	/**
+	 * Whether a known SMTP plugin is active.
+	 *
+	 * @return bool
+	 */
+	public static function smtp_plugin_active(): bool {
+		if ( ! function_exists( 'is_plugin_active' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		}
+		$active = false;
+		foreach ( array(
+			'wp-mail-smtp/wp_mail_smtp.php',
+			'wp-mail-smtp-pro/wp_mail_smtp.php',
+			'fluent-smtp/fluent-smtp.php',
+			'post-smtp/postman-smtp.php',
+			'easy-wp-smtp/easy-wp-smtp.php',
+		) as $plugin ) {
+			if ( is_plugin_active( $plugin ) ) {
+				$active = true;
+				break;
+			}
+		}
+		return (bool) apply_filters( 'sesan_smtp_plugin_active', $active );
+	}
+
+	/**
+	 * Register the setting, sections and fields.
+	 *
+	 * @return void
+	 */
+	public static function register_settings(): void {
+		register_setting(
+			'sesan_settings',
+			Sesan_Settings::OPTION,
+			array( 'sanitize_callback' => array( 'Sesan_Settings', 'sanitize' ) )
+		);
+
+		add_settings_section( 'sesan_sending', __( 'Sending', 'simplest-email-subscribe-and-notify' ), '__return_null', self::SLUG );
+		add_settings_field( 'batch_size', __( 'Emails per batch', 'simplest-email-subscribe-and-notify' ), array( __CLASS__, 'field_batch_size' ), self::SLUG, 'sesan_sending', array( 'label_for' => 'sesan_batch_size' ) );
+
+		add_settings_section( 'sesan_email', __( 'Email', 'simplest-email-subscribe-and-notify' ), array( __CLASS__, 'section_email' ), self::SLUG );
+		$text = array(
+			'subject'        => array( __( 'Subject', 'simplest-email-subscribe-and-notify' ), false ),
+			'intro'          => array( __( 'Intro', 'simplest-email-subscribe-and-notify' ), true ),
+			'button_label'   => array( __( 'Button label', 'simplest-email-subscribe-and-notify' ), false ),
+			'footer'         => array( __( 'Footer', 'simplest-email-subscribe-and-notify' ), true ),
+			'postal_address' => array( __( 'Postal address', 'simplest-email-subscribe-and-notify' ), true ),
+		);
+		foreach ( $text as $key => $def ) {
+			add_settings_field(
+				$key,
+				$def[0],
+				array( __CLASS__, 'field_text' ),
+				self::SLUG,
+				'sesan_email',
+				array(
+					'key'       => $key,
+					'multiline' => $def[1],
+					'label_for' => 'sesan_' . $key,
+				)
+			);
+		}
+
+		add_settings_section( 'sesan_spam', __( 'Spam protection', 'simplest-email-subscribe-and-notify' ), '__return_null', self::SLUG );
+		add_settings_field( 'ip_source', __( 'Where does your server get visitor IPs?', 'simplest-email-subscribe-and-notify' ), array( __CLASS__, 'field_ip_source' ), self::SLUG, 'sesan_spam' );
+		add_settings_field(
+			'turnstile_site_key',
+			__( 'Turnstile site key', 'simplest-email-subscribe-and-notify' ),
+			array( __CLASS__, 'field_text' ),
+			self::SLUG,
+			'sesan_spam',
+			array(
+				'key'       => 'turnstile_site_key',
+				'multiline' => false,
+				'label_for' => 'sesan_turnstile_site_key',
+			)
+		);
+		add_settings_field( 'turnstile_secret_key', __( 'Turnstile secret key', 'simplest-email-subscribe-and-notify' ), array( __CLASS__, 'field_secret' ), self::SLUG, 'sesan_spam', array( 'label_for' => 'sesan_turnstile_secret_key' ) );
+	}
+
+	/**
+	 * Placeholder help under the Email section title.
+	 *
+	 * @return void
+	 */
+	public static function section_email(): void {
+		echo '<p class="description">' . esc_html__( 'Placeholders you can use:', 'simplest-email-subscribe-and-notify' ) . ' <code>{site_name}</code>, <code>{post_title}</code>, <code>{post_url}</code>, <code>{post_excerpt}</code>, <code>{manage_url}</code>, <code>{unsubscribe_url}</code></p>';
+	}
+
+	/**
+	 * Batch size field.
+	 *
+	 * @return void
+	 */
+	public static function field_batch_size(): void {
+		printf(
+			'<input type="number" min="1" max="500" id="sesan_batch_size" name="%s[batch_size]" value="%d" class="small-text" />',
+			esc_attr( Sesan_Settings::OPTION ),
+			(int) Sesan_Settings::get( 'batch_size' )
+		);
+	}
+
+	/**
+	 * Text or textarea field.
+	 *
+	 * @param array $args Field args.
+	 * @return void
+	 */
+	public static function field_text( array $args ): void {
+		$key   = $args['key'];
+		$name  = Sesan_Settings::OPTION . '[' . $key . ']';
+		$value = (string) Sesan_Settings::get( $key );
+		if ( $args['multiline'] ) {
+			printf( '<textarea id="sesan_%1$s" name="%2$s" rows="3" class="large-text">%3$s</textarea>', esc_attr( $key ), esc_attr( $name ), esc_textarea( $value ) );
+		} else {
+			printf( '<input type="text" id="sesan_%1$s" name="%2$s" value="%3$s" class="regular-text" />', esc_attr( $key ), esc_attr( $name ), esc_attr( $value ) );
+		}
+	}
+
+	/**
+	 * Turnstile secret field. The stored value is never echoed.
+	 *
+	 * @return void
+	 */
+	public static function field_secret(): void {
+		$stored = '' !== (string) Sesan_Settings::get( 'turnstile_secret_key' );
+		printf(
+			'<input type="password" id="sesan_turnstile_secret_key" name="%1$s[turnstile_secret_key]" value="" placeholder="%2$s" autocomplete="new-password" class="regular-text" />',
+			esc_attr( Sesan_Settings::OPTION ),
+			$stored ? esc_attr__( 'Saved — leave blank to keep', 'simplest-email-subscribe-and-notify' ) : ''
+		);
+		if ( $stored ) {
+			printf(
+				' <label><input type="checkbox" name="%s[turnstile_secret_clear]" value="1" /> %s</label>',
+				esc_attr( Sesan_Settings::OPTION ),
+				esc_html__( 'Clear', 'simplest-email-subscribe-and-notify' )
+			);
+		}
+	}
+
+	/**
+	 * IP source radios, each with the IP it would give.
+	 *
+	 * @return void
+	 */
+	public static function field_ip_source(): void {
+		$current = (string) Sesan_Settings::get( 'ip_source' );
+		$options = array(
+			'direct'     => __( 'Directly from the connection (default)', 'simplest-email-subscribe-and-notify' ),
+			'cloudflare' => __( 'Behind Cloudflare', 'simplest-email-subscribe-and-notify' ),
+			'proxy'      => __( 'Behind another proxy or load balancer', 'simplest-email-subscribe-and-notify' ),
+		);
+		foreach ( $options as $value => $label ) {
+			$ip = Sesan_Guard::client_ip_for( $value );
+			printf(
+				'<p><label><input type="radio" name="%1$s[ip_source]" value="%2$s"%3$s /> %4$s</label><br /><span class="description">%5$s <code>%6$s</code></span></p>',
+				esc_attr( Sesan_Settings::OPTION ),
+				esc_attr( $value ),
+				checked( $current, $value, false ),
+				esc_html( $label ),
+				esc_html__( 'Your IP as seen with this setting:', 'simplest-email-subscribe-and-notify' ),
+				esc_html( '' !== $ip ? $ip : __( 'unknown', 'simplest-email-subscribe-and-notify' ) )
+			);
+		}
+	}
+
+	/**
+	 * Render the settings page.
+	 *
+	 * @return void
+	 */
+	public static function render_page(): void {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		echo '<div class="wrap"><h1>' . esc_html__( 'Subscribe and Notify', 'simplest-email-subscribe-and-notify' ) . '</h1>';
+
+		if ( ! self::smtp_plugin_active() ) {
+			echo '<div class="notice notice-warning"><p>' . esc_html__( "No SMTP plugin detected. Emails will be sent with your server's default mail, which often lands in spam. Install an SMTP plugin such as WP Mail SMTP.", 'simplest-email-subscribe-and-notify' ) . '</p></div>';
+		}
+
+		$result = isset( $_GET['sesan_test'] ) ? sanitize_key( wp_unslash( $_GET['sesan_test'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Whitelisted display flag only.
+		if ( 'sent' === $result ) {
+			echo '<div class="notice notice-success"><p>' . esc_html(
+				sprintf(
+					/* translators: %s: email address. */
+					__( 'Test email sent to %s.', 'simplest-email-subscribe-and-notify' ),
+					wp_get_current_user()->user_email
+				)
+			) . '</p></div>';
+		} elseif ( 'failed' === $result ) {
+			echo '<div class="notice notice-error"><p>' . esc_html__( "The test email could not be sent. Check your SMTP plugin's settings.", 'simplest-email-subscribe-and-notify' ) . '</p></div>';
+		}
+
+		echo '<form method="post" action="options.php">';
+		settings_fields( 'sesan_settings' );
+		do_settings_sections( self::SLUG );
+		submit_button();
+		echo '</form>';
+
+		echo '<h2>' . esc_html__( 'Test email', 'simplest-email-subscribe-and-notify' ) . '</h2>';
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+		echo '<input type="hidden" name="action" value="sesan_test_email" />';
+		wp_nonce_field( 'sesan_test_email' );
+		submit_button( __( 'Send test email', 'simplest-email-subscribe-and-notify' ), 'secondary', 'submit', false );
+		echo '</form></div>';
+	}
+
+	/**
+	 * Send a test email to the current user.
+	 *
+	 * @return void
+	 */
+	public static function handle_test_email(): void {
+		check_admin_referer( 'sesan_test_email' );
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You are not allowed to do that.', 'simplest-email-subscribe-and-notify' ), '', array( 'response' => 403 ) );
+		}
+		$ok = Sesan_Mailer::send_test( wp_get_current_user()->user_email );
+		wp_safe_redirect( add_query_arg( 'sesan_test', $ok ? 'sent' : 'failed', admin_url( 'options-general.php?page=' . self::SLUG ) ) );
+		if ( apply_filters( 'sesan_exit_after_redirect', true ) ) {
+			exit;
+		}
+	}
+}

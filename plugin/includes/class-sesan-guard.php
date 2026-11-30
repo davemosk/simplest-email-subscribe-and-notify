@@ -41,8 +41,17 @@ class Sesan_Guard {
 	 * @return string
 	 */
 	public static function client_ip(): string {
-		$source = Sesan_Settings::get( 'ip_source' );
-		$ip     = '';
+		return self::client_ip_for( (string) Sesan_Settings::get( 'ip_source' ) );
+	}
+
+	/**
+	 * Client IP as it would be read with a given source.
+	 *
+	 * @param string $source direct, cloudflare or proxy.
+	 * @return string
+	 */
+	public static function client_ip_for( string $source ): string {
+		$ip = '';
 		if ( 'cloudflare' === $source ) {
 			$ip = self::server_ip( 'HTTP_CF_CONNECTING_IP' );
 		} elseif ( 'proxy' === $source ) {

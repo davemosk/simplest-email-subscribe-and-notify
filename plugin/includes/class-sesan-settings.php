@@ -80,6 +80,12 @@ class Sesan_Settings {
 			$out[ $key ] = trim( $out[ $key ] );
 		}
 
+		// An empty secret keeps the stored one unless "Clear" was ticked.
+		$stored = get_option( self::OPTION, array() );
+		if ( '' === $out['turnstile_secret_key'] && empty( $input['turnstile_secret_clear'] ) && is_array( $stored ) && isset( $stored['turnstile_secret_key'] ) && is_string( $stored['turnstile_secret_key'] ) ) {
+			$out['turnstile_secret_key'] = $stored['turnstile_secret_key'];
+		}
+
 		return $out;
 	}
 }

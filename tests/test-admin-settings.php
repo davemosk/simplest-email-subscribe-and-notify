@@ -1,0 +1,187 @@
+<?php
+/**
+ * Settings page tests.
+ *
+ * @package simplest-email-subscribe-and-notify
+ * License: MIT
+ */
+
+/**
+ * Tests for Sesan_Admin_Settings.
+ */
+class Sesan_Test_Admin_Settings extends WP_UnitTestCase {
+
+	/**
+	 * Reset state.
+	 */
+	public function set_up() {
+		parent::set_up();
+		delete_option( Sesan_Settings::OPTION );
+		reset_phpmailer_instance();
+		add_filter(
+			'wp_mail_from',
+			static function () {
+				return 'site@example.com';
+			}
+		);
+		add_filter( 'sesan_exit_after_redirect', '__return_false' );
+		add_filter( 'wp_redirect', '__return_false' );
+	}
+
+	/**
+	 * Clean globals.
+	 */
+	public function tear_down() {
+		$_GET     = array();
+		$_POST    = array();
+		$_REQUEST = array();
+		parent::tear_down();
+	}
+
+	/**
+	 * Render the page to a string.
+	 *
+	 * @return string
+	 */
+	private function render(): string {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		Sesan_Admin_Settings::register_settings();
+		ob_start();
+		Sesan_Admin_Settings::render_page();
+		return (string) ob_get_clean();
+	}
+
+	/**
+	 * Test email needs capability and nonce.
+	 */
+	public function test_test_email_requires_capability_and_nonce() {
+		$_REQUEST['_wpnonce'] = wp_create_nonce( 'sesan_test_email' );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+		try {
+			Sesan_Admin_Settings::handle_test_email();
+			$this->fail( 'Expected wp_die.' );
+		} catch ( WPDieException $e ) {
+			$this->assertSame( array(), tests_retrieve_phpmailer_instance()->mock_sent );
+		}
+
+		$admin_id = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		wp_set_current_user( $admin_id );
+		$_REQUEST['_wpnonce'] = 'bad';
+		try {
+			Sesan_Admin_Settings::handle_test_email();
+			$this->fail( 'Expected wp_die.' );
+		} catch ( WPDieException $e ) {
+			$this->assertSame( array(), tests_retrieve_phpmailer_instance()->mock_sent );
+		}
+
+		$_REQUEST['_wpnonce'] = wp_create_nonce( 'sesan_test_email' );
+		Sesan_Admin_Settings::handle_test_email();
+		$sent = tests_retrieve_phpmailer_instance()->mock_sent;
+		$this->assertCount( 1, $sent );
+		$this->assertSame( get_userdata( $admin_id )->user_email, $sent[0]['to'][0][0] );
+	}
+
+	/**
+	 * The result notice comes from a whitelisted query arg.
+	 */
+	public function test_test_email_notice_from_query_arg() {
+		$_GET['sesan_test'] = 'sent';
+		$out = $this->render();
+		$this->assertStringContainsString( 'Test email sent to', $out );
+		$_GET['sesan_test'] = 'failed';
+		$this->assertStringContainsString( esc_html( "The test email could not be sent. Check your SMTP plugin's settings." ), $this->render() );
+		$_GET['sesan_test'] = '<script>';
+		$out                = $this->render();
+		$this->assertStringNotContainsString( 'Test email sent', $out );
+		$this->assertStringNotContainsString( 'could not be sent', $out );
+	}
+
+	/**
+	 * SMTP warning follows the filter.
+	 */
+	public function test_smtp_warning_filterable() {
+		$text = "No SMTP plugin detected. Emails will be sent with your server's default mail, which often lands in spam. Install an SMTP plugin such as WP Mail SMTP.";
+		add_filter( 'sesan_smtp_plugin_active', '__return_false' );
+		$out = $this->render();
+		$this->assertStringContainsString( 'notice-warning', $out );
+		$this->assertStringContainsString( esc_html( $text ), $out );
+		remove_filter( 'sesan_smtp_plugin_active', '__return_false' );
+
+		add_filter( 'sesan_smtp_plugin_active', '__return_true' );
+		$this->assertStringNotContainsString( 'No SMTP plugin detected', $this->render() );
+	}
+
+	/**
+	 * Empty secret keeps the stored one; clear removes it.
+	 */
+	public function test_empty_secret_keeps_existing() {
+		update_option( Sesan_Settings::OPTION, array( 'turnstile_secret_key' => 'topsecret' ) );
+		$out = Sesan_Settings::sanitize( array( 'turnstile_secret_key' => '' ) );
+		$this->assertSame( 'topsecret', $out['turnstile_secret_key'] );
+		$out = Sesan_Settings::sanitize( array( 'turnstile_secret_key' => 'newer' ) );
+		$this->assertSame( 'newer', $out['turnstile_secret_key'] );
+		$out = Sesan_Settings::sanitize(
+			array(
+				'turnstile_secret_key'   => '',
+				'turnstile_secret_clear' => '1',
+			)
+		);
+		$this->assertSame( '', $out['turnstile_secret_key'] );
+	}
+
+	/**
+	 * The stored secret is never echoed.
+	 */
+	public function test_secret_not_echoed() {
+		update_option( Sesan_Settings::OPTION, array( 'turnstile_secret_key' => 'topsecret' ) );
+		$out = $this->render();
+		$this->assertStringNotContainsString( 'topsecret', $out );
+		$this->assertStringContainsString( 'Saved — leave blank to keep', $out );
+	}
+
+	/**
+	 * Stored values are escaped on output.
+	 */
+	public function test_settings_page_escapes_values() {
+		add_filter(
+			'pre_option_sesan_settings',
+			static function () {
+				return array( 'subject' => '"><script>alert(1)</script>' );
+			}
+		);
+		$out = $this->render();
+		$this->assertStringContainsString( '&quot;&gt;&lt;script&gt;', $out );
+		$this->assertStringNotContainsString( '"><script>', $out );
+	}
+
+	/**
+	 * Placeholders, per-source IPs, menu and plugin link.
+	 */
+	public function test_page_content_and_links() {
+		$_SERVER['REMOTE_ADDR']           = '203.0.113.5';
+		$_SERVER['HTTP_CF_CONNECTING_IP'] = '198.51.100.7';
+		$out                              = $this->render();
+		foreach ( array( 'site_name', 'post_title', 'post_url', 'post_excerpt', 'manage_url', 'unsubscribe_url' ) as $ph ) {
+			$this->assertStringContainsString( '<code>{' . $ph . '}</code>', $out );
+		}
+		$this->assertStringContainsString( '203.0.113.5', $out );
+		$this->assertStringContainsString( '198.51.100.7', $out );
+		$this->assertStringContainsString( 'Your IP as seen with this setting', $out );
+		unset( $_SERVER['HTTP_CF_CONNECTING_IP'] );
+
+		$links = Sesan_Admin_Settings::action_links( array( 'x' => 'X' ) );
+		$this->assertStringContainsString( 'page=sesan-settings', reset( $links ) );
+		$this->assertStringContainsString( 'Settings', reset( $links ) );
+	}
+
+	/**
+	 * Guard IP per source.
+	 */
+	public function test_client_ip_for_source() {
+		$_SERVER['REMOTE_ADDR']           = '203.0.113.5';
+		$_SERVER['HTTP_CF_CONNECTING_IP'] = '198.51.100.7';
+		$this->assertSame( '198.51.100.7', Sesan_Guard::client_ip_for( 'cloudflare' ) );
+		$this->assertSame( '203.0.113.5', Sesan_Guard::client_ip_for( 'direct' ) );
+		unset( $_SERVER['HTTP_CF_CONNECTING_IP'] );
+	}
+}
