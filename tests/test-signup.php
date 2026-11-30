@@ -518,4 +518,12 @@ class Sesan_Test_Signup extends WP_UnitTestCase {
 		$this->assertSame( 'New', $row->first_name );
 		$this->assertSame( 'Keep', $row->last_name );
 	}
+
+	public function test_subscribe_button_uses_theme_button_style_and_readable_size() {
+		$html = Sesan_Signup::render_form();
+		$this->assertStringContainsString( '<button type="submit" class="wp-element-button">Subscribe</button>', $html );
+		$this->assertTrue( wp_style_is( 'sesan-signup', 'enqueued' ) );
+		$css = implode( '', (array) wp_styles()->get_data( 'sesan-signup', 'after' ) );
+		$this->assertStringContainsString( ':where(.sesan-subscribe) button{font:inherit}', $css, 'Zero-specificity fallback; theme button styles win.' );
+	}
 }

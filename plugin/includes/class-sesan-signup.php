@@ -121,6 +121,13 @@ class Sesan_Signup {
 		$turnstile = Sesan_Guard::turnstile_enabled();
 
 		wp_enqueue_script( 'sesan-signup', SESAN_URL . 'assets/signup.js', array(), SESAN_VERSION, array( 'strategy' => 'defer' ) );
+		if ( ! wp_style_is( 'sesan-signup', 'registered' ) ) {
+			// Unstyled buttons use the browser's small default font. :where() keeps
+			// this at zero specificity, so the theme's own button styles win.
+			wp_register_style( 'sesan-signup', false, array(), SESAN_VERSION );
+			wp_add_inline_style( 'sesan-signup', ':where(.sesan-subscribe) button{font:inherit}' );
+		}
+		wp_enqueue_style( 'sesan-signup' );
 		if ( $turnstile ) {
 			wp_enqueue_script( 'sesan-turnstile', 'https://challenges.cloudflare.com/turnstile/v0/api.js', array(), null, array( 'strategy' => 'async' ) ); // phpcs:ignore WordPress.WP.EnqueuedResourceParameters.MissingVersion, PluginCheck.CodeAnalysis.EnqueuedResourceOffloading.OffloadedContent -- Optional Turnstile widget must load from Cloudflare (disclosed in readme.txt).
 		}
@@ -163,7 +170,7 @@ class Sesan_Signup {
 			<?php if ( $turnstile ) : ?>
 				<div class="cf-turnstile" data-sitekey="<?php echo esc_attr( Sesan_Settings::get( 'turnstile_site_key' ) ); ?>"></div>
 			<?php endif; ?>
-			<p><button type="submit"><?php esc_html_e( 'Subscribe', 'simplest-email-subscribe-and-notify' ); ?></button></p>
+			<p><button type="submit" class="wp-element-button"><?php esc_html_e( 'Subscribe', 'simplest-email-subscribe-and-notify' ); ?></button></p>
 			<?php if ( '' !== $message ) : ?>
 				<p class="sesan-message" role="status"><?php echo esc_html( $message ); ?></p>
 			<?php endif; ?>

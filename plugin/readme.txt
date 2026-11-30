@@ -4,7 +4,7 @@ Tags: subscribe, email, notification, newsletter, new post
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 0.10.0
+Stable tag: 0.10.1
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -119,6 +119,9 @@ Yes. Under Settings > Subscribe and Notify, edit "Greeting". The default is `Hi 
 Only if you enable Cloudflare Turnstile. See "External service" above.
 
 == Changelog ==
+
+= 0.10.1 =
+* Fix: the Subscribe button text was small. The button now uses your theme's button style where the theme has one (block themes), and otherwise at least matches the surrounding text size.
 
 = 0.10.0 =
 * New: Edit on the Subscribers screen (or click an address) to change a subscriber's email, first name and last name. Saved changes apply at once, with no confirmation email and no alert. Changing the address stops links in earlier emails from working.
