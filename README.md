@@ -78,10 +78,17 @@ Multisite (each site has its own queue, so loop the sites):
 
 ## Visitor IP source
 
-The rate limit needs the visitor's real IP. Setting "Visitor IP source" has three options: Direct (`REMOTE_ADDR`, the default), Cloudflare (`CF-Connecting-IP`) and Other proxy (first address in `X-Forwarded-For`). The settings page shows the IP each option sees for you.
+The rate limit needs the visitor's real IP. Setting "Visitor IP source" defaults to **Automatic**:
 
-- If your server already restores the real IP (Apache `mod_remoteip`, nginx `real_ip`), leave it on Direct.
-- When you use a header option, lock the origin server to accept traffic only from the proxy. Otherwise anyone can forge the header and evade the rate limit.
+- If the connection comes from one of Cloudflare's published edge ranges, the plugin uses `CF-Connecting-IP`. A `CF-Connecting-IP` header from anywhere else is ignored, so it can't be forged.
+- If the connection comes from a private or loopback address (a local reverse proxy or load balancer), the plugin uses the rightmost public address in `X-Forwarded-For`, the one your proxy appended. Entries to the left are set by the client and are ignored. Cloudflare in front of a local proxy is recognised too.
+- Otherwise it uses the connection address (`REMOTE_ADDR`).
+
+The settings page shows what Automatic detected and the IP each option sees for you. Manual options remain for unusual setups: Direct (`REMOTE_ADDR`), Cloudflare (`CF-Connecting-IP`, trusted from any peer) and Other proxy (rightmost public `X-Forwarded-For` entry).
+
+- If your server already restores the real IP (Apache `mod_remoteip`, nginx `real_ip`), Automatic sees a direct connection and does the right thing.
+- With the manual Cloudflare or Other proxy options, lock the origin server to accept traffic only from the proxy. Otherwise anyone can forge the header and evade the rate limit.
+- Cloudflare's ranges are bundled with the plugin and updated in releases. Override them with the `sesan_cloudflare_ranges` filter if needed.
 
 ## Cloudflare Turnstile (optional)
 

@@ -223,9 +223,19 @@ class Sesan_Admin_Settings {
 	 * @return void
 	 */
 	public static function field_ip_source(): void {
-		$current = (string) Sesan_Settings::get( 'ip_source' );
-		$options = array(
-			'direct'     => __( 'Directly from the connection (default)', 'simplest-email-subscribe-and-notify' ),
+		$current  = (string) Sesan_Settings::get( 'ip_source' );
+		$detected = array(
+			'cloudflare' => __( 'Cloudflare', 'simplest-email-subscribe-and-notify' ),
+			'proxy'      => __( 'a proxy or load balancer', 'simplest-email-subscribe-and-notify' ),
+			'direct'     => __( 'a direct connection', 'simplest-email-subscribe-and-notify' ),
+		);
+		$options  = array(
+			'auto'       => sprintf(
+				/* translators: %s: what was detected, e.g. "Cloudflare". */
+				__( 'Automatic (recommended). Detected: %s', 'simplest-email-subscribe-and-notify' ),
+				$detected[ Sesan_Guard::detected_source() ]
+			),
+			'direct'     => __( 'Directly from the connection', 'simplest-email-subscribe-and-notify' ),
 			'cloudflare' => __( 'Behind Cloudflare', 'simplest-email-subscribe-and-notify' ),
 			'proxy'      => __( 'Behind another proxy or load balancer', 'simplest-email-subscribe-and-notify' ),
 		);

@@ -79,6 +79,92 @@ class Sesan_Test_Guard extends WP_UnitTestCase {
 		$this->assertSame( '198.51.100.7', Sesan_Guard::client_ip() );
 	}
 
+	public function test_proxy_ignores_spoofed_leading_entries() {
+		// The client can send any X-Forwarded-For; the proxy appends the real peer last.
+		$_SERVER['REMOTE_ADDR']          = '10.0.0.2';
+		$_SERVER['HTTP_X_FORWARDED_FOR'] = '6.6.6.6, 198.51.100.7';
+		$this->source( 'proxy' );
+		$this->assertSame( '198.51.100.7', Sesan_Guard::client_ip() );
+	}
+
+	public function test_proxy_skips_private_hops_from_the_right() {
+		$_SERVER['HTTP_X_FORWARDED_FOR'] = '198.51.100.7, 10.0.0.9, 192.168.1.4';
+		$this->source( 'proxy' );
+		$this->assertSame( '198.51.100.7', Sesan_Guard::client_ip() );
+	}
+
+	public function test_is_cloudflare_ip() {
+		$this->assertTrue( Sesan_Guard::is_cloudflare_ip( '173.245.48.10' ) );
+		$this->assertTrue( Sesan_Guard::is_cloudflare_ip( '104.23.255.255' ) );
+		$this->assertTrue( Sesan_Guard::is_cloudflare_ip( '2606:4700::1' ) );
+		$this->assertTrue( Sesan_Guard::is_cloudflare_ip( '2a06:98c7:ffff::1' ) );
+		$this->assertTrue( Sesan_Guard::is_cloudflare_ip( '104.27.255.255' ) );
+		$this->assertFalse( Sesan_Guard::is_cloudflare_ip( '104.28.0.0' ), 'Just outside 104.24.0.0/14.' );
+		$this->assertFalse( Sesan_Guard::is_cloudflare_ip( '2a06:98c8::1' ), 'Just outside 2a06:98c0::/29.' );
+		$this->assertFalse( Sesan_Guard::is_cloudflare_ip( '203.0.113.5' ) );
+		$this->assertFalse( Sesan_Guard::is_cloudflare_ip( '2606:4701::1' ) );
+		$this->assertFalse( Sesan_Guard::is_cloudflare_ip( 'not-an-ip' ) );
+	}
+
+	public function test_cloudflare_ranges_filterable() {
+		$filter = function () {
+			return array( '203.0.113.0/24' );
+		};
+		add_filter( 'sesan_cloudflare_ranges', $filter );
+		$this->assertTrue( Sesan_Guard::is_cloudflare_ip( '203.0.113.5' ) );
+		$this->assertFalse( Sesan_Guard::is_cloudflare_ip( '173.245.48.10' ) );
+		remove_filter( 'sesan_cloudflare_ranges', $filter );
+	}
+
+	public function test_auto_trusts_cloudflare_header_only_from_cloudflare() {
+		$_SERVER['HTTP_CF_CONNECTING_IP'] = '198.51.100.7';
+		$this->source( 'auto' );
+		$_SERVER['REMOTE_ADDR'] = '173.245.48.10';
+		$this->assertSame( '198.51.100.7', Sesan_Guard::client_ip() );
+		$this->assertSame( 'cloudflare', Sesan_Guard::detected_source() );
+		$_SERVER['REMOTE_ADDR'] = '203.0.113.5';
+		$this->assertSame( '203.0.113.5', Sesan_Guard::client_ip(), 'A forged CF header from a non-Cloudflare peer is ignored.' );
+		$this->assertSame( 'direct', Sesan_Guard::detected_source() );
+	}
+
+	public function test_auto_cloudflare_behind_local_proxy() {
+		// Cloudflare -> local nginx -> PHP: nginx appends Cloudflare's edge address.
+		$_SERVER['REMOTE_ADDR']           = '127.0.0.1';
+		$_SERVER['HTTP_X_FORWARDED_FOR']  = '6.6.6.6, 198.51.100.7, 172.64.0.9';
+		$_SERVER['HTTP_CF_CONNECTING_IP'] = '198.51.100.7';
+		$this->source( 'auto' );
+		$this->assertSame( '198.51.100.7', Sesan_Guard::client_ip() );
+		$this->assertSame( 'cloudflare', Sesan_Guard::detected_source() );
+	}
+
+	public function test_auto_local_proxy_uses_rightmost_public_forwarded() {
+		$_SERVER['REMOTE_ADDR']          = '10.0.0.2';
+		$_SERVER['HTTP_X_FORWARDED_FOR'] = '6.6.6.6, 198.51.100.7';
+		$this->source( 'auto' );
+		$this->assertSame( '198.51.100.7', Sesan_Guard::client_ip() );
+		$this->assertSame( 'proxy', Sesan_Guard::detected_source() );
+	}
+
+	public function test_auto_public_peer_ignores_forwarded_headers() {
+		$_SERVER['HTTP_X_FORWARDED_FOR']  = '6.6.6.6';
+		$_SERVER['HTTP_CF_CONNECTING_IP'] = '6.6.6.6';
+		$this->source( 'auto' );
+		$this->assertSame( '203.0.113.5', Sesan_Guard::client_ip() );
+		$this->assertSame( 'direct', Sesan_Guard::detected_source() );
+	}
+
+	public function test_auto_private_peer_without_forwarded_uses_peer() {
+		$_SERVER['REMOTE_ADDR'] = '192.168.1.10';
+		$this->source( 'auto' );
+		$this->assertSame( '192.168.1.10', Sesan_Guard::client_ip() );
+		$this->assertSame( 'direct', Sesan_Guard::detected_source() );
+	}
+
+	public function test_auto_is_the_default() {
+		delete_option( Sesan_Settings::OPTION );
+		$this->assertSame( 'auto', Sesan_Settings::get( 'ip_source' ) );
+	}
+
 	public function test_invalid_header_ip_falls_back() {
 		$_SERVER['HTTP_CF_CONNECTING_IP'] = 'not-an-ip';
 		$this->source( 'cloudflare' );

@@ -26,7 +26,9 @@ class Sesan_Test_Settings extends WP_UnitTestCase {
 		);
 		$this->assertSame( 'Hi x Injected: y', $out['subject'] );
 		$this->assertSame( 500, $out['batch_size'] );
-		$this->assertSame( 'direct', $out['ip_source'] );
+		$this->assertSame( 'auto', $out['ip_source'] );
+		$this->assertSame( 'auto', Sesan_Settings::sanitize( array( 'ip_source' => 'auto' ) )['ip_source'] );
+		$this->assertSame( 'direct', Sesan_Settings::sanitize( array( 'ip_source' => 'direct' ) )['ip_source'] );
 	}
 
 	public function test_settings_sanitize_greeting_and_ask_first_name() {

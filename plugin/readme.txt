@@ -4,7 +4,7 @@ Tags: subscribe, email, notification, newsletter, new post
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 0.2.0
+Stable tag: 0.3.0
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -71,7 +71,7 @@ Any plugin that hooks `wp_mail()` works: WP Mail SMTP, FluentSMTP, Post SMTP, Ea
 
 = My site is behind Cloudflare. Does it matter? =
 
-The per-IP rate limit needs the visitor's real IP. In Settings, "Visitor IP source" can be Direct (default), Cloudflare (`CF-Connecting-IP`) or Other proxy (first address in `X-Forwarded-For`). The settings page shows the IP each option sees for you, so a wrong choice is obvious. Leave it on Direct if your server already restores the real IP (for example Apache mod_remoteip or nginx real_ip). If you use a header option, make sure your origin server only accepts traffic from the proxy, otherwise bots can forge the header.
+The per-IP rate limit needs the visitor's real IP. In Settings, "Visitor IP source" defaults to Automatic: it uses `CF-Connecting-IP` only when the connection really comes from Cloudflare's published ranges, uses the rightmost public `X-Forwarded-For` address behind a local proxy or load balancer, and otherwise uses the connection address. The settings page shows what it detected and the IP each option sees for you. Manual Direct, Cloudflare and Other proxy options remain for unusual setups; if you choose a manual header option, make sure your origin server only accepts traffic from the proxy, otherwise bots can forge the header.
 
 = Why no open tracking? =
 
@@ -111,6 +111,11 @@ Yes. Under Settings > Subscribe and Notify, edit "Greeting". The default is `Hi 
 Only if you enable Cloudflare Turnstile. See "External service" above.
 
 == Changelog ==
+
+= 0.3.0 =
+* New: "Automatic" visitor IP source, now the default. It trusts Cloudflare's header only when the connection really comes from Cloudflare, and reads X-Forwarded-For only behind a local proxy. The settings page shows what it detected.
+* Security: the "Other proxy" option now uses the rightmost public X-Forwarded-For address instead of the first, which visitors could forge to evade the signup rate limit.
+* Upgrade note: sites that never saved the IP source setting switch to Automatic; sites that chose an option keep it.
 
 = 0.2.0 =
 * New: optional first name on the signup form, stored with the subscriber and editable on the manage page.

@@ -17,22 +17,187 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Sesan_Guard {
 
 	/**
-	 * Read a validated IP from a $_SERVER key.
-	 *
-	 * @param string $key    Server key.
-	 * @param bool   $first  Take the first comma-separated entry.
-	 * @return string Valid IP or ''.
+	 * Cloudflare's published edge ranges (https://www.cloudflare.com/ips/),
+	 * checked 2026-11-30. Filterable via `sesan_cloudflare_ranges`.
 	 */
-	private static function server_ip( string $key, bool $first = false ): string {
+	const CLOUDFLARE_RANGES = array(
+		'173.245.48.0/20',
+		'103.21.244.0/22',
+		'103.22.200.0/22',
+		'103.31.4.0/22',
+		'141.101.64.0/18',
+		'108.162.192.0/18',
+		'190.93.240.0/20',
+		'188.114.96.0/20',
+		'197.234.240.0/22',
+		'198.41.128.0/17',
+		'162.158.0.0/15',
+		'104.16.0.0/13',
+		'104.24.0.0/14',
+		'172.64.0.0/13',
+		'131.0.72.0/22',
+		'2400:cb00::/32',
+		'2606:4700::/32',
+		'2803:f800::/32',
+		'2405:b500::/32',
+		'2405:8100::/32',
+		'2a06:98c0::/29',
+		'2c0f:f248::/32',
+	);
+
+	/**
+	 * Read a raw $_SERVER value as a sanitized string.
+	 *
+	 * @param string $key Server key.
+	 * @return string
+	 */
+	private static function server_value( string $key ): string {
 		if ( empty( $_SERVER[ $key ] ) || ! is_string( $_SERVER[ $key ] ) ) {
 			return '';
 		}
-		$value = sanitize_text_field( wp_unslash( $_SERVER[ $key ] ) );
-		if ( $first ) {
-			$parts = explode( ',', $value );
-			$value = trim( $parts[0] );
-		}
+		return sanitize_text_field( wp_unslash( $_SERVER[ $key ] ) );
+	}
+
+	/**
+	 * Read a validated IP from a $_SERVER key.
+	 *
+	 * @param string $key Server key.
+	 * @return string Valid IP or ''.
+	 */
+	private static function server_ip( string $key ): string {
+		$value = trim( self::server_value( $key ) );
 		return false !== filter_var( $value, FILTER_VALIDATE_IP ) ? $value : '';
+	}
+
+	/**
+	 * The rightmost public address in X-Forwarded-For. Entries to the left can
+	 * be set by the client; the proxy appends the address that connected to it.
+	 *
+	 * @return string Valid public IP or ''.
+	 */
+	private static function forwarded_ip(): string {
+		$parts = array_reverse( explode( ',', self::server_value( 'HTTP_X_FORWARDED_FOR' ) ) );
+		foreach ( $parts as $part ) {
+			$ip = trim( $part );
+			if ( false !== filter_var( $ip, FILTER_VALIDATE_IP ) && ! self::is_private_ip( $ip ) ) {
+				return $ip;
+			}
+		}
+		return '';
+	}
+
+	/**
+	 * Whether an IP is private, loopback or link-local (i.e. a local proxy hop).
+	 *
+	 * @param string $ip IP address.
+	 * @return bool
+	 */
+	public static function is_private_ip( string $ip ): bool {
+		if ( false === filter_var( $ip, FILTER_VALIDATE_IP ) ) {
+			return false;
+		}
+		if ( false === filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE ) ) {
+			return true;
+		}
+		foreach ( array( '127.0.0.0/8', '169.254.0.0/16', '::1/128', 'fe80::/10' ) as $range ) {
+			if ( self::ip_in_range( $ip, $range ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Whether an IP is inside a CIDR range (IPv4 or IPv6).
+	 *
+	 * @param string $ip    IP address.
+	 * @param string $range CIDR, e.g. 104.16.0.0/13.
+	 * @return bool
+	 */
+	public static function ip_in_range( string $ip, string $range ): bool {
+		$parts = explode( '/', $range, 2 );
+		$addr  = @inet_pton( $ip ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Invalid input just means "not in range".
+		$net   = @inet_pton( $parts[0] ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- As above.
+		if ( false === $addr || false === $net || strlen( $addr ) !== strlen( $net ) ) {
+			return false;
+		}
+		$bits = isset( $parts[1] ) ? (int) $parts[1] : strlen( $net ) * 8;
+		$full = intdiv( $bits, 8 );
+		if ( substr( $addr, 0, $full ) !== substr( $net, 0, $full ) ) {
+			return false;
+		}
+		$rest = $bits % 8;
+		if ( 0 === $rest ) {
+			return true;
+		}
+		$mask = ( 0xff << ( 8 - $rest ) ) & 0xff;
+		return ( ord( $addr[ $full ] ) & $mask ) === ( ord( $net[ $full ] ) & $mask );
+	}
+
+	/**
+	 * Whether an IP belongs to Cloudflare's edge network.
+	 *
+	 * @param string $ip IP address.
+	 * @return bool
+	 */
+	public static function is_cloudflare_ip( string $ip ): bool {
+		/**
+		 * Filter Cloudflare's edge ranges used by the Automatic IP source.
+		 *
+		 * @param string[] $ranges CIDR ranges.
+		 */
+		$ranges = (array) apply_filters( 'sesan_cloudflare_ranges', self::CLOUDFLARE_RANGES );
+		foreach ( $ranges as $range ) {
+			if ( self::ip_in_range( $ip, (string) $range ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Work out how visitors reach this server, and the visitor IP that implies.
+	 *
+	 * @return array{source:string,ip:string} source is cloudflare, proxy or direct.
+	 */
+	private static function detect(): array {
+		$remote = self::server_ip( 'REMOTE_ADDR' );
+		// Behind a local proxy, the hop that reached it is the rightmost public forwarded address.
+		$peer = $remote;
+		if ( '' !== $remote && self::is_private_ip( $remote ) ) {
+			$forwarded = self::forwarded_ip();
+			if ( '' !== $forwarded ) {
+				$peer = $forwarded;
+			}
+		}
+		if ( '' !== $peer && self::is_cloudflare_ip( $peer ) ) {
+			$cf = self::server_ip( 'HTTP_CF_CONNECTING_IP' );
+			if ( '' !== $cf ) {
+				return array(
+					'source' => 'cloudflare',
+					'ip'     => $cf,
+				);
+			}
+		}
+		if ( $peer !== $remote ) {
+			return array(
+				'source' => 'proxy',
+				'ip'     => $peer,
+			);
+		}
+		return array(
+			'source' => 'direct',
+			'ip'     => $remote,
+		);
+	}
+
+	/**
+	 * What the Automatic source currently detects: cloudflare, proxy or direct.
+	 *
+	 * @return string
+	 */
+	public static function detected_source(): string {
+		return self::detect()['source'];
 	}
 
 	/**
@@ -47,15 +212,18 @@ class Sesan_Guard {
 	/**
 	 * Client IP as it would be read with a given source.
 	 *
-	 * @param string $source direct, cloudflare or proxy.
+	 * @param string $source auto, direct, cloudflare or proxy.
 	 * @return string
 	 */
 	public static function client_ip_for( string $source ): string {
+		if ( 'auto' === $source ) {
+			return self::detect()['ip'];
+		}
 		$ip = '';
 		if ( 'cloudflare' === $source ) {
 			$ip = self::server_ip( 'HTTP_CF_CONNECTING_IP' );
 		} elseif ( 'proxy' === $source ) {
-			$ip = self::server_ip( 'HTTP_X_FORWARDED_FOR', true );
+			$ip = self::forwarded_ip();
 		}
 		return '' !== $ip ? $ip : self::server_ip( 'REMOTE_ADDR' );
 	}

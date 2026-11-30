@@ -28,7 +28,7 @@ class Sesan_Settings {
 			'batch_size'           => 50,
 			'turnstile_site_key'   => '',
 			'turnstile_secret_key' => '',
-			'ip_source'            => 'direct',
+			'ip_source'            => 'auto',
 			/* translators: Default greeting line. Keep {first_name} exactly as it is. */
 			'greeting'             => __( 'Hi {first_name},', 'simplest-email-subscribe-and-notify' ),
 			'ask_first_name'       => true,
@@ -73,7 +73,7 @@ class Sesan_Settings {
 		if ( isset( $input['batch_size'] ) ) {
 			$out['batch_size'] = max( 1, min( 500, (int) $input['batch_size'] ) );
 		}
-		if ( isset( $input['ip_source'] ) && in_array( $input['ip_source'], array( 'direct', 'cloudflare', 'proxy' ), true ) ) {
+		if ( isset( $input['ip_source'] ) && in_array( $input['ip_source'], array( 'auto', 'direct', 'cloudflare', 'proxy' ), true ) ) {
 			$out['ip_source'] = $input['ip_source'];
 		}
 

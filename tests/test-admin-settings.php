@@ -194,4 +194,25 @@ class Sesan_Test_Admin_Settings extends WP_UnitTestCase {
 		$this->assertSame( '203.0.113.5', Sesan_Guard::client_ip_for( 'direct' ) );
 		unset( $_SERVER['HTTP_CF_CONNECTING_IP'] );
 	}
+
+	/**
+	 * The IP source field offers Automatic first, checked by default, and says what it detected.
+	 */
+	public function test_ip_source_field_shows_automatic_and_detection() {
+		$saved_remote            = $_SERVER['REMOTE_ADDR'] ?? null;
+		$_SERVER['REMOTE_ADDR']  = '173.245.48.10';
+		$_SERVER['HTTP_CF_CONNECTING_IP'] = '198.51.100.7';
+		delete_option( Sesan_Settings::OPTION );
+		ob_start();
+		Sesan_Admin_Settings::field_ip_source();
+		$html = (string) ob_get_clean();
+		unset( $_SERVER['HTTP_CF_CONNECTING_IP'] );
+		$_SERVER['REMOTE_ADDR'] = $saved_remote;
+
+		$this->assertMatchesRegularExpression( '/value="auto" checked/', $html );
+		$this->assertLessThan( strpos( $html, 'value="direct"' ), strpos( $html, 'value="auto"' ) );
+		$this->assertStringContainsString( 'Automatic (recommended)', $html );
+		$this->assertStringContainsString( 'Detected: Cloudflare', $html );
+		$this->assertStringContainsString( '198.51.100.7', $html );
+	}
 }
