@@ -28,6 +28,16 @@ class Sesan_Subscribers {
 	}
 
 	/**
+	 * Clean a name: strip tags, collapse whitespace, trim, cap at 100 characters.
+	 *
+	 * @param string $name Raw name.
+	 * @return string
+	 */
+	public static function normalize_name( string $name ): string {
+		return mb_substr( trim( sanitize_text_field( $name ) ), 0, 100 );
+	}
+
+	/**
 	 * Cast a raw row.
 	 *
 	 * @param object|null $row Row.
@@ -74,10 +84,12 @@ class Sesan_Subscribers {
 	 * Create a subscriber.
 	 *
 	 * @param string $email  Address.
-	 * @param string $status 'pending' or 'active'.
+	 * @param string $status     'pending' or 'active'.
+	 * @param string $first_name Optional first name.
+	 * @param string $last_name  Optional last name.
 	 * @return object|null Null if invalid or already present.
 	 */
-	public static function create( string $email, string $status ): ?object {
+	public static function create( string $email, string $status, string $first_name = '', string $last_name = '' ): ?object {
 		global $wpdb;
 		$email = self::normalize_email( $email );
 		if ( '' === $email || self::find_by_email( $email ) ) {
@@ -91,6 +103,8 @@ class Sesan_Subscribers {
 			array(
 				'email'        => $email,
 				'status'       => $status,
+				'first_name'   => self::normalize_name( $first_name ),
+				'last_name'    => self::normalize_name( $last_name ),
 				'secret'       => bin2hex( random_bytes( 32 ) ),
 				'created_at'   => $now,
 				'confirmed_at' => 'active' === $status ? $now : null,
@@ -116,6 +130,31 @@ class Sesan_Subscribers {
 			),
 			array( 'id' => $id )
 		);
+		return false !== $res;
+	}
+
+	/**
+	 * Update names. A null argument leaves that field unchanged.
+	 *
+	 * @param int         $id         Subscriber ID.
+	 * @param string|null $first_name New first name, or null to keep.
+	 * @param string|null $last_name  New last name, or null to keep.
+	 * @return bool
+	 */
+	public static function set_names( int $id, ?string $first_name, ?string $last_name ): bool {
+		global $wpdb;
+		$data = array();
+		if ( null !== $first_name ) {
+			$data['first_name'] = self::normalize_name( $first_name );
+		}
+		if ( null !== $last_name ) {
+			$data['last_name'] = self::normalize_name( $last_name );
+		}
+		if ( ! $data ) {
+			return true;
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$res = $wpdb->update( Sesan_Install::subscribers_table(), $data, array( 'id' => $id ) );
 		return false !== $res;
 	}
 
@@ -221,8 +260,11 @@ class Sesan_Subscribers {
 		$offset  = ( max( 1, (int) $args['paged'] ) - 1 ) * $per;
 
 		if ( '' !== $search ) {
-			$where[]  = 'email LIKE %s';
-			$params[] = '%' . $wpdb->esc_like( $search ) . '%';
+			$like     = '%' . $wpdb->esc_like( $search ) . '%';
+			$where[]  = '(email LIKE %s OR first_name LIKE %s OR last_name LIKE %s)';
+			$params[] = $like;
+			$params[] = $like;
+			$params[] = $like;
 		}
 		if ( in_array( $status, array( 'pending', 'active' ), true ) ) {
 			$where[]  = 'status = %s';

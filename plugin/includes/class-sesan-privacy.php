@@ -53,6 +53,7 @@ class Sesan_Privacy {
 	public static function policy_text(): string {
 		$paragraphs = array(
 			__( 'When you subscribe by email, we store your email address, your subscription status, and the times you signed up and confirmed. We use this only to send you notifications about new posts.', 'simplest-email-subscribe-and-notify' ),
+			__( 'If you give your name, we store it with your subscription and use it to greet you in emails.', 'simplest-email-subscribe-and-notify' ),
 			__( 'We do no tracking. Emails contain no tracking pixels and links are not tracked.', 'simplest-email-subscribe-and-notify' ),
 			__( 'Your data is deleted when you unsubscribe. Signups that are never confirmed are deleted after 7 days.', 'simplest-email-subscribe-and-notify' ),
 			__( 'To limit abuse, signup requests store a keyed hash of your IP address for up to one hour, and of your email address for up to 24 hours. The addresses themselves are not stored in these records. We also count change-of-address requests per subscriber for 24 hours.', 'simplest-email-subscribe-and-notify' ),
@@ -109,6 +110,14 @@ class Sesan_Privacy {
 					array(
 						'name'  => __( 'Email', 'simplest-email-subscribe-and-notify' ),
 						'value' => $row->email,
+					),
+					array(
+						'name'  => __( 'First name', 'simplest-email-subscribe-and-notify' ),
+						'value' => $row->first_name,
+					),
+					array(
+						'name'  => __( 'Last name', 'simplest-email-subscribe-and-notify' ),
+						'value' => $row->last_name,
 					),
 					array(
 						'name'  => __( 'Status', 'simplest-email-subscribe-and-notify' ),

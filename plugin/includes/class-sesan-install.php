@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class Sesan_Install {
 
-	const DB_VERSION = '2';
+	const DB_VERSION = '3';
 
 	/**
 	 * Subscribers table name for the current site.
@@ -126,6 +126,8 @@ class Sesan_Install {
   id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   email VARCHAR(254) NOT NULL,
   status VARCHAR(10) NOT NULL,
+  first_name varchar(100) NOT NULL DEFAULT '',
+  last_name varchar(100) NOT NULL DEFAULT '',
   secret CHAR(64) NOT NULL,
   created_at DATETIME NOT NULL,
   confirmed_at DATETIME NULL,

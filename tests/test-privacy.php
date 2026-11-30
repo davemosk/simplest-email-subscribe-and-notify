@@ -122,4 +122,15 @@ class Sesan_Test_Privacy extends WP_UnitTestCase {
 		$this->assertNull( Sesan_Subscribers::find( $old->id ) );
 		$this->assertNotNull( Sesan_Subscribers::find( $new->id ) );
 	}
+
+	public function test_exporter_includes_names() {
+		Sesan_Subscribers::create( 'nm@example.com', 'active', 'Aroha', 'Whare' );
+		$map = wp_list_pluck( Sesan_Privacy::export( 'nm@example.com' )['data'][0]['data'], 'value', 'name' );
+		$this->assertSame( 'Aroha', $map['First name'] );
+		$this->assertSame( 'Whare', $map['Last name'] );
+	}
+
+	public function test_policy_text_mentions_name() {
+		$this->assertStringContainsString( 'If you give your name, we store it with your subscription and use it to greet you in emails.', Sesan_Privacy::policy_text() );
+	}
 }

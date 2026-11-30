@@ -100,7 +100,7 @@ class Sesan_Test_Install extends WP_UnitTestCase {
 		delete_option( 'sesan_db_version' );
 		Sesan_Install::install_site();
 		$this->commit_healed_state();
-		$this->assertSame( '2', Sesan_Install::DB_VERSION );
+		$this->assertSame( '3', Sesan_Install::DB_VERSION );
 		$this->assertSame( Sesan_Install::DB_VERSION, get_option( 'sesan_db_version' ) );
 	}
 
@@ -240,5 +240,23 @@ class Sesan_Test_Install extends WP_UnitTestCase {
 		// Site deletion commits the transaction; reschedule here first.
 		Sesan_Install::install_site();
 		wp_delete_site( $id );
+	}
+
+	public function test_upgrade_from_v2_adds_name_columns() {
+		global $wpdb;
+		$row = Sesan_Subscribers::create( 'v2@example.com', 'active' );
+		$t   = Sesan_Install::subscribers_table();
+		$wpdb->query( "ALTER TABLE {$t} DROP COLUMN first_name, DROP COLUMN last_name" ); // phpcs:ignore WordPress.DB
+		update_option( 'sesan_db_version', '2' );
+		$this->commit_healed_state();
+		Sesan_Install::maybe_upgrade();
+		$this->commit_healed_state();
+		$cols = $wpdb->get_col( "SHOW COLUMNS FROM {$t}" ); // phpcs:ignore WordPress.DB
+		$this->assertContains( 'first_name', $cols );
+		$this->assertContains( 'last_name', $cols );
+		$this->assertSame( '', Sesan_Subscribers::find( $row->id )->first_name );
+		Sesan_Subscribers::delete( $row->id );
+		$this->commit_healed_state();
+		$this->assertSame( '3', get_option( 'sesan_db_version' ) );
 	}
 }
