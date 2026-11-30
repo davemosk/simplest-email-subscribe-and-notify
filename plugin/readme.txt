@@ -4,7 +4,7 @@ Tags: subscribe, email, notification, newsletter, new post
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 0.6.0
+Stable tag: 0.6.1
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -22,7 +22,7 @@ It is deliberately small. There are no campaigns, segments, automations, analyti
 * Double opt-in: subscribers confirm by email before they receive anything.
 * One-click unsubscribe, a manage page to change email address, and `List-Unsubscribe` / `List-Unsubscribe-Post` headers (RFC 8058) on every notification.
 * A visible Unsubscribe and Manage link in every notification email. They cannot be edited away.
-* Notifications go out once per post, in batches, through a queue processed by WP-Cron. Publishing never waits on mail.
+* Notifications go out once per post, in batches, through a queue processed by WP-Cron. Publishing never waits on mail. Each run sends one batch (default 20 emails) and runs come about a minute apart, so sending is gently paced; lower "Emails per batch" for a slower trickle.
 * Per-post "Don't notify subscribers" checkbox, with sent / failed counts and a "Retry failed" button after publishing.
 * Spam protection that is always on: honeypot, minimum time on form, and a per-IP rate limit. Optional Cloudflare Turnstile.
 * The signup response is identical whether or not an address is already subscribed, so addresses cannot be enumerated.
@@ -119,6 +119,9 @@ Yes. Under Settings > Subscribe and Notify, edit "Greeting". The default is `Hi 
 Only if you enable Cloudflare Turnstile. See "External service" above.
 
 == Changelog ==
+
+= 0.6.1 =
+* Change: the default "Emails per batch" is now 20 (was 50), for gentler sending. Sites that saved the settings page keep their saved value.
 
 = 0.6.0 =
 * New: subscriber alerts. You get an email when someone confirms a subscription or unsubscribes (on by default; Settings > Subscribe and Notify > Sender > Subscriber alerts). Alerts go to the address you set there, else your Reply-To, else From email, else the site's administration email. Your own imports, additions and deletions don't send alerts.

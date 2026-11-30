@@ -13,7 +13,7 @@ class Sesan_Test_Settings extends WP_UnitTestCase {
 
 	public function test_defaults_returned_when_unset() {
 		delete_option( Sesan_Settings::OPTION );
-		$this->assertSame( 50, Sesan_Settings::get( 'batch_size' ) );
+		$this->assertSame( 20, Sesan_Settings::get( 'batch_size' ) );
 	}
 
 	public function test_sanitize_strips_tags_and_clamps() {

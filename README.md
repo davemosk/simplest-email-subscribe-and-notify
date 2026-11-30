@@ -8,7 +8,7 @@ Simplicity is the governing value. When in doubt, it is left out.
 
 - Subscribe form via `[sesan_subscribe]` or the `sesan/subscribe` block ("Email Subscribe" in the inserter). The form posts to `wp-admin/admin-post.php`, which must be reachable by logged-out visitors; some wp-admin hardening blocks it.
 - Double opt-in by email; signed links, no accounts.
-- One notification per post, queued and sent in batches by WP-Cron through `wp_mail()`.
+- One notification per post, queued and sent in batches by WP-Cron through `wp_mail()`. Each run sends one batch ("Emails per batch", default 20) and runs are about a minute apart, so 1,000 subscribers take about 50 minutes. Lower the batch size for a slower trickle.
 - Every notification has visible Unsubscribe and Manage links plus `List-Unsubscribe` and `List-Unsubscribe-Post` (RFC 8058) headers.
 - Unsubscribing deletes the subscriber row. Unconfirmed signups are purged after 7 days.
 - Always-on anti-abuse: honeypot, minimum form time, per-IP rate limit. Optional Cloudflare Turnstile.

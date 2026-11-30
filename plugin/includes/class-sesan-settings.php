@@ -25,7 +25,7 @@ class Sesan_Settings {
 	 */
 	public static function defaults(): array {
 		return array(
-			'batch_size'           => 50,
+			'batch_size'           => 20,
 			'turnstile_site_key'   => '',
 			'turnstile_secret_key' => '',
 			'ip_source'            => 'auto',
