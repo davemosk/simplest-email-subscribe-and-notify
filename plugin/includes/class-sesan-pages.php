@@ -58,6 +58,10 @@ class Sesan_Pages {
 		$title  = $page['title'];
 		$body   = $page['body'];
 		$status = $page['status'];
+		if ( ! empty( $page['autosubmit'] ) ) {
+			wp_register_script( 'sesan-confirm', SESAN_URL . 'assets/confirm.js', array(), SESAN_VERSION, true );
+		}
+		$autosubmit = ! empty( $page['autosubmit'] );
 
 		if ( ! headers_sent() ) {
 			nocache_headers();
@@ -91,7 +95,7 @@ class Sesan_Pages {
 
 		switch ( $action ) {
 			case 'confirm':
-				return $is_post ? self::do_confirm( $sub ) : self::view_confirm( $url );
+				return $is_post ? self::do_confirm( $sub ) : self::view_confirm( $url, $sub );
 			case 'unsubscribe':
 				if ( $is_post ) {
 					return self::do_unsubscribe( $sub );
@@ -144,16 +148,18 @@ class Sesan_Pages {
 	/**
 	 * Build a page array.
 	 *
-	 * @param string $title  Plain title.
-	 * @param string $body   Safe HTML.
-	 * @param int    $status HTTP status.
+	 * @param string $title      Plain title.
+	 * @param string $body       Safe HTML.
+	 * @param int    $status     HTTP status.
+	 * @param bool   $autosubmit Load the script that submits the page's marked form.
 	 * @return array
 	 */
-	private static function page( string $title, string $body, int $status = 200 ): array {
+	private static function page( string $title, string $body, int $status = 200, bool $autosubmit = false ): array {
 		return array(
-			'title'  => $title,
-			'body'   => $body,
-			'status' => $status,
+			'title'      => $title,
+			'body'       => $body,
+			'status'     => $status,
+			'autosubmit' => $autosubmit,
 		);
 	}
 
@@ -196,11 +202,24 @@ class Sesan_Pages {
 	 * Confirm page (GET).
 	 *
 	 * @param string $url Signed URL.
+	 * @param object $sub Subscriber.
 	 * @return array
 	 */
-	private static function view_confirm( string $url ): array {
+	private static function view_confirm( string $url, object $sub ): array {
+		if ( 'active' === $sub->status ) {
+			// Showing a page for a valid link changes nothing, so this is safe for scanners too.
+			/* translators: %s: site name (already escaped). */
+			$msg = sprintf( esc_html__( "You're already subscribed to %s.", 'simplest-email-subscribe-and-notify' ), self::site() );
+			return self::page( __( 'Already subscribed', 'simplest-email-subscribe-and-notify' ), '<p>' . $msg . '</p>' );
+		}
 		$title = __( 'Confirm subscription', 'simplest-email-subscribe-and-notify' );
-		return self::page( $title, self::form( $url, $title ) );
+		// Loading this page never confirms (mail scanners open links). A small
+		// script submits the form for a real browser, so people don't need to
+		// click; without JavaScript the button still works.
+		$body = '<p data-sesan-confirming="' . esc_attr__( 'Confirming your subscription…', 'simplest-email-subscribe-and-notify' ) . '">'
+			. esc_html__( 'Please confirm your subscription.', 'simplest-email-subscribe-and-notify' ) . '</p>'
+			. '<form method="post" action="' . esc_url( $url ) . '" data-sesan-autosubmit="1"><button type="submit">' . esc_html( $title ) . '</button></form>';
+		return self::page( $title, $body, 200, true );
 	}
 
 	/**
@@ -211,8 +230,7 @@ class Sesan_Pages {
 	 */
 	private static function do_confirm( object $sub ): array {
 		// A replayed link shows the same page without rewriting confirmed_at.
-		if ( 'pending' === $sub->status ) {
-			Sesan_Subscribers::activate( (int) $sub->id );
+		if ( 'pending' === $sub->status && Sesan_Subscribers::activate( (int) $sub->id ) ) {
 			/**
 			 * A subscriber confirmed (pending to active) through their own link.
 			 *

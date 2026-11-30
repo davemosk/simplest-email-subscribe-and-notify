@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Simplest Email Subscribe and Notify
  * Description:       A minimal email subscribe form that notifies subscribers when you publish a post.
- * Version:           0.6.1
+ * Version:           0.6.2
  * Requires at least: 6.2
  * Requires PHP:      8.0
  * License:           MIT
@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'SESAN_VERSION', '0.6.1' );
+define( 'SESAN_VERSION', '0.6.2' );
 define( 'SESAN_FILE', __FILE__ );
 define( 'SESAN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'SESAN_URL', plugin_dir_url( __FILE__ ) );

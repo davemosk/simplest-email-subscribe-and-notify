@@ -190,4 +190,22 @@ class Sesan_Test_Alerts extends WP_UnitTestCase {
 		do_action( 'sesan_send_alert', 'subscribed', 'hook@example.com', '', '' );
 		$this->assertSame( 'New subscriber: hook@example.com', tests_retrieve_phpmailer_instance()->get_sent()->subject );
 	}
+
+	public function test_racing_confirms_alert_once() {
+		$this->settings( array( 'alert_enabled' => true ) );
+		$sub = Sesan_Subscribers::create( 'race@example.com', 'pending' );
+		// Both requests loaded the row while it was still pending.
+		$stale = Sesan_Subscribers::find( $sub->id );
+		$this->confirm( $sub );
+		$fired = 0;
+		$count = static function () use ( &$fired ) {
+			++$fired;
+		};
+		add_action( 'sesan_subscriber_confirmed', $count );
+		$method = new ReflectionMethod( 'Sesan_Pages', 'do_confirm' );
+		$method->setAccessible( true );
+		$method->invoke( null, $stale );
+		remove_action( 'sesan_subscriber_confirmed', $count );
+		$this->assertSame( 0, $fired, 'The second, racing confirm must not fire again.' );
+	}
 }

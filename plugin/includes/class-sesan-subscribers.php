@@ -121,6 +121,7 @@ class Sesan_Subscribers {
 	 */
 	public static function activate( int $id ): bool {
 		global $wpdb;
+		// Only a pending row is activated, so two racing confirms can't both succeed.
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		$res = $wpdb->update(
 			Sesan_Install::subscribers_table(),
@@ -128,9 +129,12 @@ class Sesan_Subscribers {
 				'status'       => 'active',
 				'confirmed_at' => current_time( 'mysql', true ),
 			),
-			array( 'id' => $id )
+			array(
+				'id'     => $id,
+				'status' => 'pending',
+			)
 		);
-		return false !== $res;
+		return is_int( $res ) && $res > 0;
 	}
 
 	/**

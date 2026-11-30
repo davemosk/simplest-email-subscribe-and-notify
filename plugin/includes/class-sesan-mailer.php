@@ -414,6 +414,73 @@ class Sesan_Mailer {
 	}
 
 	/**
+	 * Schedule the "you're already subscribed" email for the next cron run.
+	 *
+	 * @param object $sub Subscriber.
+	 * @return bool Whether the event was scheduled.
+	 */
+	public static function schedule_already_subscribed( object $sub ): bool {
+		return true === wp_schedule_single_event( time(), 'sesan_send_already_subscribed', array( (int) $sub->id ) );
+	}
+
+	/**
+	 * Cron handler: tell an active subscriber who signed up again that nothing changed.
+	 *
+	 * @param int $sub_id Subscriber ID.
+	 * @return void
+	 */
+	public static function handle_already_subscribed_event( $sub_id ): void {
+		$sub = Sesan_Subscribers::find( (int) $sub_id );
+		if ( $sub && 'active' === $sub->status ) {
+			self::send_already_subscribed( $sub );
+		}
+	}
+
+	/**
+	 * Send the "you're already subscribed" email, with the normal subscriber footer.
+	 *
+	 * @param object $sub Active subscriber.
+	 * @return bool
+	 */
+	public static function send_already_subscribed( object $sub ): bool {
+		$site     = self::clean( (string) get_bloginfo( 'name' ) );
+		$manage   = Sesan_Links::url( 'manage', $sub );
+		$unsub    = Sesan_Links::url( 'unsubscribe', $sub );
+		$greeting = self::render_greeting( (string) Sesan_Settings::get( 'greeting' ), (string) ( $sub->first_name ?? '' ) );
+		/* translators: %s: site name. */
+		$intro = sprintf( __( "You're already subscribed to %s, so nothing has changed. If you didn't just try to subscribe, you can ignore this email.", 'simplest-email-subscribe-and-notify' ), $site );
+		$label = __( 'Manage your subscription', 'simplest-email-subscribe-and-notify' );
+		$html  = self::template(
+			array(
+				'greeting_html'       => esc_html( $greeting ),
+				'intro_html'          => esc_html( $intro ),
+				'post_title_html'     => '',
+				'excerpt_html'        => '',
+				'button_url'          => $manage,
+				'button_label_html'   => esc_html( $label ),
+				'footer_html'         => '',
+				'manage_url'          => $manage,
+				'unsubscribe_url'     => $unsub,
+				'postal_address_html' => self::fill( (string) Sesan_Settings::get( 'postal_address' ), array(), 'html' ),
+				'is_confirmation'     => false,
+			)
+		);
+		$text  = ( '' !== $greeting ? $greeting . "\n\n" : '' ) . $intro . "\n\n" . $label . ': ' . $manage . "\n\n"
+			. __( 'Unsubscribe', 'simplest-email-subscribe-and-notify' ) . ': ' . $unsub;
+
+		return true === self::deliver(
+			$sub->email,
+			array(
+				/* translators: %s: site name. */
+				'subject' => sprintf( __( "You're already subscribed to %s", 'simplest-email-subscribe-and-notify' ), $site ),
+				'html'    => $html,
+				'text'    => $text,
+				'headers' => array( 'Content-Type: text/html; charset=UTF-8' ),
+			)
+		);
+	}
+
+	/**
 	 * Schedule the change-of-address confirmation for the next cron run.
 	 *
 	 * @param object $sub       Subscriber.
@@ -457,6 +524,7 @@ class Sesan_Mailer {
 	public static function unschedule_for_subscriber( $sub_id ): void {
 		$sub_id = (int) $sub_id;
 		wp_clear_scheduled_hook( 'sesan_send_confirmation', array( $sub_id ) );
+		wp_clear_scheduled_hook( 'sesan_send_already_subscribed', array( $sub_id ) );
 		foreach ( self::pending_change_events() as $event ) {
 			if ( $event['sub_id'] === $sub_id ) {
 				wp_unschedule_event( $event['timestamp'], 'sesan_send_change_confirmation', array( $event['sub_id'], $event['email'] ) );

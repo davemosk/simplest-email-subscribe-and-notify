@@ -216,14 +216,27 @@ class Sesan_Test_Signup extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Active address sends nothing.
+	 * An active address gets an "already subscribed" email, scheduled, never sent in the request.
 	 */
-	public function test_active_address_noop_sends_nothing() {
+	public function test_active_address_schedules_already_subscribed_email() {
+		$email = $this->email();
+		$sub   = Sesan_Subscribers::create( $email, 'active' );
+		$this->assertSame( 'already', Sesan_Signup::process( array( 'email' => $email ), $this->ip() ) );
+		$this->assertSame( 0, $this->mail_count(), 'No mail during the request (response time must not reveal anything).' );
+		$this->assertSame( array(), $this->events( 'sesan_send_confirmation' ) );
+		$this->assertSame( array( array( (int) $sub->id ) ), $this->events( 'sesan_send_already_subscribed' ) );
+	}
+
+	/**
+	 * The already-subscribed email shares the 3-per-day per-address limit.
+	 */
+	public function test_already_subscribed_email_is_capped() {
 		$email = $this->email();
 		Sesan_Subscribers::create( $email, 'active' );
-		$this->assertSame( 'noop', Sesan_Signup::process( array( 'email' => $email ), $this->ip() ) );
-		$this->assertSame( 0, $this->mail_count() );
-		$this->assertSame( array(), $this->events( 'sesan_send_confirmation' ) );
+		for ( $i = 0; $i < 3; $i++ ) {
+			$this->assertSame( 'already', Sesan_Signup::process( array( 'email' => $email ), '203.0.113.' . ( 50 + $i ) ) );
+		}
+		$this->assertSame( 'capped', Sesan_Signup::process( array( 'email' => $email ), '203.0.113.60' ) );
 	}
 
 	/**
@@ -489,7 +502,7 @@ class Sesan_Test_Signup extends WP_UnitTestCase {
 
 		$active = $this->email();
 		Sesan_Subscribers::create( $active, 'active', '', 'Orig' );
-		$this->assertSame( 'noop', Sesan_Signup::process( array( 'email' => $active, 'last_name' => 'Evil' ), $this->ip() ) );
+		$this->assertSame( 'already', Sesan_Signup::process( array( 'email' => $active, 'last_name' => 'Evil' ), $this->ip() ) );
 		$this->assertSame( 'Orig', Sesan_Subscribers::find_by_email( $active )->last_name );
 	}
 

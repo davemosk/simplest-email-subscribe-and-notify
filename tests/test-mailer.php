@@ -437,4 +437,33 @@ class Sesan_Test_Mailer extends WP_UnitTestCase {
 		$this->assertNotSame( 'news@example.org', apply_filters( 'wp_mail_from', 'other@example.com' ), 'The From email filter is gone after a failed send.' );
 		$this->assertSame( 'WordPress', apply_filters( 'wp_mail_from_name', 'WordPress' ), 'The From name filter is gone after a failed send.' );
 	}
+
+	public function test_already_subscribed_email_content() {
+		$sub = Sesan_Subscribers::create( 'again@example.com', 'active', 'Aroha' );
+		Sesan_Mailer::handle_already_subscribed_event( (int) $sub->id );
+		$mail = tests_retrieve_phpmailer_instance();
+		$this->assertSame( 'again@example.com', $mail->get_sent()->to[0][0] );
+		$this->assertSame( "You're already subscribed to Test Blog", $mail->get_sent()->subject );
+		$this->assertStringStartsWith( 'Hi Aroha,', $mail->AltBody );
+		$this->assertStringContainsString( "You're already subscribed to Test Blog, so nothing has changed.", $mail->AltBody );
+		$this->assertStringContainsString( 'sesan_action=manage', $mail->AltBody );
+		$this->assertStringContainsString( 'sesan_action=unsubscribe', $mail->Body, 'Normal subscriber footer with an unsubscribe link.' );
+		$this->assertStringNotContainsString( "you won't be subscribed", $mail->Body );
+	}
+
+	public function test_already_subscribed_handler_skips_deleted_or_pending() {
+		$sub = Sesan_Subscribers::create( 'gone2@example.com', 'active' );
+		Sesan_Subscribers::delete( (int) $sub->id );
+		Sesan_Mailer::handle_already_subscribed_event( (int) $sub->id );
+		$pending = Sesan_Subscribers::create( 'pend2@example.com', 'pending' );
+		Sesan_Mailer::handle_already_subscribed_event( (int) $pending->id );
+		$this->assertFalse( tests_retrieve_phpmailer_instance()->get_sent() );
+	}
+
+	public function test_deleting_subscriber_unschedules_already_subscribed_email() {
+		$sub = Sesan_Subscribers::create( 'unsch@example.com', 'active' );
+		Sesan_Mailer::schedule_already_subscribed( $sub );
+		Sesan_Mailer::unschedule_for_subscriber( (int) $sub->id );
+		$this->assertFalse( wp_next_scheduled( 'sesan_send_already_subscribed', array( (int) $sub->id ) ) );
+	}
 }

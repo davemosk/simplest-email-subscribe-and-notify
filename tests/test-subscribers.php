@@ -155,4 +155,13 @@ class Sesan_Test_Subscribers extends WP_UnitTestCase {
 		$this->assertSame( 1, Sesan_Subscribers::query( array( 'search' => 'Marl' ) )['total'] );
 		$this->assertSame( 1, Sesan_Subscribers::query( array( 'search' => 'b@exa' ) )['total'] );
 	}
+
+	public function test_activate_only_activates_pending_once() {
+		$sub = Sesan_Subscribers::create( 'once@example.com', 'pending' );
+		$this->assertTrue( Sesan_Subscribers::activate( (int) $sub->id ) );
+		$first = Sesan_Subscribers::find( (int) $sub->id )->confirmed_at;
+		$this->assertFalse( Sesan_Subscribers::activate( (int) $sub->id ), 'A second activation (e.g. a racing request) changes nothing.' );
+		$this->assertSame( $first, Sesan_Subscribers::find( (int) $sub->id )->confirmed_at );
+		$this->assertFalse( Sesan_Subscribers::activate( 999999 ), 'Unknown id.' );
+	}
 }

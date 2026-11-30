@@ -7,7 +7,7 @@ Simplicity is the governing value. When in doubt, it is left out.
 ## What it does
 
 - Subscribe form via `[sesan_subscribe]` or the `sesan/subscribe` block ("Email Subscribe" in the inserter). The form posts to `wp-admin/admin-post.php`, which must be reachable by logged-out visitors; some wp-admin hardening blocks it.
-- Double opt-in by email; signed links, no accounts.
+- Double opt-in by email; signed links, no accounts. Opening a link never changes anything by itself (email security scanners open links); actions need a POST. On the confirm page a small script submits the form for real browsers, so people don't need an extra click, with the button as a no-JavaScript fallback. Scanners that run JavaScript could still confirm; this is the trade-off for one less click.
 - One notification per post, queued and sent in batches by WP-Cron through `wp_mail()`. Each run sends one batch ("Emails per batch", default 20) and runs are about a minute apart, so 1,000 subscribers take about 50 minutes. Lower the batch size for a slower trickle.
 - Every notification has visible Unsubscribe and Manage links plus `List-Unsubscribe` and `List-Unsubscribe-Post` (RFC 8058) headers.
 - Unsubscribing deletes the subscriber row. Unconfirmed signups are purged after 7 days.
@@ -29,7 +29,7 @@ No open or click tracking, no categories or digests, no multiple lists, no netwo
 
 Mail goes through `wp_mail()`. Use an SMTP plugin (WP Mail SMTP, FluentSMTP, Post SMTP, Easy WP SMTP); the settings page warns if none is detected. Without one, the plugin passes its own emails to the server's `sendmail_path` program (when usable) so the one-click `List-Unsubscribe` header is not garbled by PHP `mail()`. See "Filters" below to turn that off.
 
-Confirmation emails (signup, admin invite, change of address) are not sent during the request that triggers them, so response time does not reveal whether an address is already subscribed. They go out via WP-Cron, typically within a minute, or immediately when WP-Cron runs on page load.
+If an already-subscribed address signs up again, the form gives the same answer as for anyone else and the person is emailed "You're already subscribed" with their manage link (sharing the 3-per-day per-address limit). Confirmation emails (signup, admin invite, change of address, already subscribed) are not sent during the request that triggers them, so response time does not reveal whether an address is already subscribed. They go out via WP-Cron, typically within a minute, or immediately when WP-Cron runs on page load.
 
 ## Filters and placeholders
 

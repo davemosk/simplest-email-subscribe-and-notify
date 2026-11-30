@@ -7,7 +7,8 @@
  * Licensed under the MIT License. See LICENSE for details.
  *
  * @var string $title Plain-text page title (escaped here).
- * @var string $body  Already-escaped HTML body built by Sesan_Pages::dispatch().
+ * @var string $body       Already-escaped HTML body built by Sesan_Pages::dispatch().
+ * @var bool   $autosubmit Whether to load the script that submits the confirm form.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -36,5 +37,10 @@ a{color:#2271b1}
 <h1><?php echo esc_html( $title ); ?></h1>
 <?php echo $body; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built and escaped in Sesan_Pages::dispatch(). ?>
 </main>
+<?php
+if ( ! empty( $autosubmit ) ) {
+	wp_print_scripts( 'sesan-confirm' );
+}
+?>
 </body>
 </html>

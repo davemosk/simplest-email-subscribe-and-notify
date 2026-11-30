@@ -179,7 +179,7 @@ class Sesan_Install {
 		delete_option( Sesan_Settings::OPTION );
 		self::clear_cron();
 		// One-off emails still waiting (they carry email addresses), whatever their args.
-		foreach ( array( 'sesan_send_confirmation', 'sesan_send_change_confirmation', 'sesan_send_alert' ) as $hook ) {
+		foreach ( array( 'sesan_send_confirmation', 'sesan_send_change_confirmation', 'sesan_send_already_subscribed', 'sesan_send_alert' ) as $hook ) {
 			wp_unschedule_hook( $hook );
 		}
 		delete_post_meta_by_key( '_sesan_skip' );

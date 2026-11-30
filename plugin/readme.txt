@@ -4,7 +4,7 @@ Tags: subscribe, email, notification, newsletter, new post
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 0.6.1
+Stable tag: 0.6.2
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -119,6 +119,11 @@ Yes. Under Settings > Subscribe and Notify, edit "Greeting". The default is `Hi 
 Only if you enable Cloudflare Turnstile. See "External service" above.
 
 == Changelog ==
+
+= 0.6.2 =
+* Change: a confirmation link opened by someone already subscribed now says "You're already subscribed".
+* New: when someone already subscribed signs up again, the form still answers as usual (so it never reveals who is subscribed), and they're emailed "You're already subscribed" with a link to manage their subscription. Limited to 3 a day per address.
+* Change: the confirmation link now confirms without an extra click in a normal browser. Opening the link still never confirms by itself (so email security scanners can't subscribe people); a small script presses the button for you, and the button remains if JavaScript is off.
 
 = 0.6.1 =
 * Change: the default "Emails per batch" is now 20 (was 50), for gentler sending. Sites that saved the settings page keep their saved value.

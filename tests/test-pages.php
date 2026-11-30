@@ -460,4 +460,79 @@ class Sesan_Test_Pages extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( '<script>x</script>', $view['body'] );
 		$this->assertStringContainsString( 'value="&quot;&gt;&lt;script&gt;x&lt;/script&gt;"', $view['body'] );
 	}
+
+	public function test_confirm_get_page_auto_submits_with_button_fallback() {
+		$sub  = Sesan_Subscribers::create( $this->email(), 'pending' );
+		$url  = Sesan_Links::url( 'confirm', $sub );
+		$page = $this->go( 'GET', $url );
+		$this->assertTrue( $page['autosubmit'] );
+		$this->assertStringContainsString( '>Please confirm your subscription.</p>', $page['body'], 'Neutral text until the script runs.' );
+		$this->assertStringContainsString( 'data-sesan-confirming="Confirming your subscription…"', $page['body'] );
+		$this->assertMatchesRegularExpression( '/<form method="post" action="[^"]+" data-sesan-autosubmit="1">/', $page['body'] );
+		$this->assertStringContainsString( '<button type="submit">Confirm subscription</button>', $page['body'], 'Without JavaScript the button still works.' );
+		$this->assertSame( 'pending', $this->row( $sub->id )->status, 'Loading the page itself still never confirms.' );
+	}
+
+	public function test_other_pages_do_not_auto_submit() {
+		$sub = Sesan_Subscribers::create( $this->email(), 'active' );
+		foreach ( array( 'unsubscribe', 'manage' ) as $action ) {
+			$page = $this->go( 'GET', Sesan_Links::url( $action, $sub ) );
+			$this->assertFalse( $page['autosubmit'], $action );
+			$this->assertStringNotContainsString( 'data-sesan-autosubmit', $page['body'], $action );
+		}
+		$this->assertFalse( $this->go( 'POST', Sesan_Links::url( 'confirm', Sesan_Subscribers::create( $this->email(), 'pending' ) ) )['autosubmit'], 'The result page must not resubmit.' );
+	}
+
+	public function test_rendered_confirm_page_loads_auto_submit_script() {
+		// Each real page load starts with a fresh script registry; earlier tests in
+		// this process may already have printed the script.
+		$saved_scripts         = $GLOBALS['wp_scripts'] ?? null;
+		$saved_get             = $_GET;
+		$saved_method          = $_SERVER['REQUEST_METHOD'] ?? null;
+		$GLOBALS['wp_scripts'] = null;
+		try {
+			$sub                       = Sesan_Subscribers::create( $this->email(), 'pending' );
+			$_GET                      = wp_slash( $this->args( Sesan_Links::url( 'confirm', $sub ) ) );
+			$_SERVER['REQUEST_METHOD'] = 'GET';
+			ob_start();
+			Sesan_Pages::maybe_handle();
+			$html = (string) ob_get_clean();
+			$this->assertMatchesRegularExpression( '#<script[^>]+src="[^"]*assets/confirm\.js\?ver=[^"]+"#', $html );
+
+			$_GET = wp_slash( $this->args( Sesan_Links::url( 'unsubscribe', Sesan_Subscribers::create( $this->email(), 'active' ) ) ) );
+			ob_start();
+			Sesan_Pages::maybe_handle();
+			$this->assertStringNotContainsString( 'confirm.js', (string) ob_get_clean() );
+		} finally {
+			$GLOBALS['wp_scripts'] = $saved_scripts;
+			$_GET                  = $saved_get;
+			if ( null === $saved_method ) {
+				unset( $_SERVER['REQUEST_METHOD'] );
+			} else {
+				$_SERVER['REQUEST_METHOD'] = $saved_method;
+			}
+		}
+	}
+
+	public function test_auto_submit_script_exists_and_targets_marked_forms_only() {
+		$js = (string) file_get_contents( SESAN_DIR . 'assets/confirm.js' );
+		$this->assertStringContainsString( 'form[data-sesan-autosubmit]', $js );
+		$this->assertStringContainsString( '.submit()', $js );
+		$this->assertStringContainsString( 'sessionStorage', $js, 'Back from the result page must not resubmit.' );
+		$this->assertStringContainsString( 'pageshow', $js, 'A page restored from the back/forward cache must stay usable.' );
+		$this->assertStringNotContainsString( '.disabled', $js, 'The fallback button is never disabled.' );
+	}
+
+	public function test_confirm_link_for_active_subscriber_says_already_subscribed() {
+		$sub  = Sesan_Subscribers::create( $this->email(), 'pending' );
+		$url  = Sesan_Links::url( 'confirm', $sub );
+		$this->go( 'POST', $url );
+		$before = $this->row( $sub->id )->confirmed_at;
+		$page   = $this->go( 'GET', $url );
+		$this->assertSame( 200, $page['status'] );
+		$this->assertFalse( $page['autosubmit'], 'Nothing to submit.' );
+		$this->assertStringContainsString( 'already subscribed', $page['body'] );
+		$this->assertStringNotContainsString( '<form', $page['body'] );
+		$this->assertSame( $before, $this->row( $sub->id )->confirmed_at );
+	}
 }

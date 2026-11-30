@@ -28,6 +28,7 @@ class Sesan_Plugin {
 		add_action( 'wp_uninitialize_site', array( 'Sesan_Install', 'on_uninitialize_site' ) );
 		add_action( 'sesan_send_confirmation', array( 'Sesan_Mailer', 'handle_confirmation_event' ) );
 		add_action( 'sesan_send_change_confirmation', array( 'Sesan_Mailer', 'handle_change_confirmation_event' ), 10, 2 );
+		add_action( 'sesan_send_already_subscribed', array( 'Sesan_Mailer', 'handle_already_subscribed_event' ) );
 		add_action( 'sesan_subscriber_deleted', array( 'Sesan_Mailer', 'unschedule_for_subscriber' ) );
 		Sesan_Signup::register();
 		Sesan_Pages::register();

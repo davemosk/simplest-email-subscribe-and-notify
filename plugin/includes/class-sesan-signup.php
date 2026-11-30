@@ -177,7 +177,7 @@ class Sesan_Signup {
 	 *
 	 * @param array  $fields Unslashed submitted fields.
 	 * @param string $ip     Client IP.
-	 * @return string invalid|blocked|limited|created|resent|noop|capped
+	 * @return string invalid|blocked|limited|created|resent|already|noop|capped
 	 */
 	public static function process( array $fields, string $ip ): string {
 		$get   = static function ( string $key ) use ( $fields ): string {
@@ -218,7 +218,13 @@ class Sesan_Signup {
 			Sesan_Mailer::schedule_confirmation( $existing );
 			return 'resent';
 		}
-		return 'noop';
+		// Already subscribed: the form answers exactly as for anyone else (no
+		// enumeration); only the address's owner learns, by email, that nothing changed.
+		if ( ! Sesan_Guard::allow( 'confirm', $email, 3, DAY_IN_SECONDS ) ) {
+			return 'capped';
+		}
+		Sesan_Mailer::schedule_already_subscribed( $existing );
+		return 'already';
 	}
 
 	/**
