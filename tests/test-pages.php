@@ -149,9 +149,21 @@ class Sesan_Test_Pages extends WP_UnitTestCase {
 		$this->assertSame( 'active', $this->row( $sub->id )->status );
 	}
 
+	public function test_confirm_replay_keeps_confirmed_at() {
+		global $wpdb;
+		$sub   = Sesan_Subscribers::create( $this->email(), 'pending' );
+		$url   = Sesan_Links::url( 'confirm', $sub );
+		$first = $this->go( 'POST', $url );
+		$wpdb->update( Sesan_Install::subscribers_table(), array( 'confirmed_at' => '2020-01-01 00:00:00' ), array( 'id' => $sub->id ) ); // phpcs:ignore WordPress.DB
+		$again = $this->go( 'POST', $url );
+		$this->assertSame( $first, $again );
+		$this->assertSame( 'active', $this->row( $sub->id )->status );
+		$this->assertSame( '2020-01-01 00:00:00', $this->row( $sub->id )->confirmed_at );
+	}
+
 	public function test_expired_confirm_400() {
-		$sub         = Sesan_Subscribers::create( $this->email(), 'pending' );
-		$args        = $this->args( Sesan_Links::url( 'confirm', $sub ) );
+		$sub               = Sesan_Subscribers::create( $this->email(), 'pending' );
+		$args              = $this->args( Sesan_Links::url( 'confirm', $sub ) );
 		$args['sesan_exp'] = (string) ( time() - 10 );
 		$args['sesan_sig'] = hash_hmac( 'sha256', "confirm|{$sub->id}||{$args['sesan_exp']}", wp_salt( 'auth' ) . $sub->secret );
 		foreach ( array( 'GET', 'POST' ) as $method ) {

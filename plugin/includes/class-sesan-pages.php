@@ -203,7 +203,10 @@ class Sesan_Pages {
 	 * @return array
 	 */
 	private static function do_confirm( object $sub ): array {
-		Sesan_Subscribers::activate( (int) $sub->id );
+		// A replayed link shows the same page without rewriting confirmed_at.
+		if ( 'pending' === $sub->status ) {
+			Sesan_Subscribers::activate( (int) $sub->id );
+		}
 		/* translators: %s: site name (already escaped). */
 		$msg = sprintf( esc_html__( "You're subscribed to %s.", 'simplest-email-subscribe-and-notify' ), self::site() );
 		return self::page( __( 'Subscribed', 'simplest-email-subscribe-and-notify' ), '<p>' . $msg . '</p>' );
