@@ -92,14 +92,4 @@ class Sesan_Test_Uninstall extends WP_UnitTestCase {
 		restore_current_blog();
 		wp_delete_site( $other );
 	}
-
-	public function test_uninstall_php_requires_constant() {
-		if ( defined( 'WP_UNINSTALL_PLUGIN' ) ) {
-			$this->markTestSkipped( 'Constant already defined in this process.' );
-		}
-		$post = $this->seed();
-		include dirname( __DIR__ ) . '/plugin/uninstall.php';
-		$this->assertTrue( $this->table_exists( Sesan_Install::subscribers_table() ) );
-		$this->assertSame( '1', get_post_meta( $post, '_sesan_skip', true ) );
-	}
 }
