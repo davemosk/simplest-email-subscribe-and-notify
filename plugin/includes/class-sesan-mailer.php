@@ -339,10 +339,9 @@ class Sesan_Mailer {
 	public static function send_test( string $to ): bool {
 		$posts = get_posts(
 			array(
-				'post_type'        => 'post',
-				'post_status'      => 'publish',
-				'numberposts'      => 1,
-				'suppress_filters' => true,
+				'post_type'   => 'post',
+				'post_status' => 'publish',
+				'numberposts' => 1,
 			)
 		);
 		$post  = $posts ? $posts[0] : new WP_Post(

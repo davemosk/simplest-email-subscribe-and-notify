@@ -13,5 +13,12 @@
 	},
 	"lifecycleScripts": {
 		"afterStart": "wp-env run cli wp plugin activate simplest-email-subscribe-and-notify && wp-env run tests-cli wp plugin activate simplest-email-subscribe-and-notify"
+	},
+	"env": {
+		"development": {
+			"mappings": {
+				"wp-content/mu-plugins": "./dev/mu-plugins"
+			}
+		}
 	}
 }

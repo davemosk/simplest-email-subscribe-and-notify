@@ -43,7 +43,7 @@ class Sesan_Queue {
 		$now   = current_time( 'mysql', true );
 		$count = 0;
 		foreach ( Sesan_Subscribers::active_ids() as $sub_id ) {
-			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery
+			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Internal table name, not user input.
 			$count += (int) $wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO {$table} (post_id, subscriber_id, status, attempts, created_at) VALUES (%d, %d, 'pending', 0, %s)", $post_id, $sub_id, $now ) );
 		}
 		return $count;
@@ -66,7 +66,7 @@ class Sesan_Queue {
 			$limit = $limit ?? (int) Sesan_Settings::get( 'batch_size' );
 			$table = Sesan_Install::queue_table();
 			self::sweep_stale();
-			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery
+			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Internal table name, not user input.
 			$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE status = 'pending' ORDER BY id LIMIT %d", max( 0, $limit ) ) );
 			foreach ( $rows as $row ) {
 				++$attempted;
@@ -126,7 +126,7 @@ class Sesan_Queue {
 	public static function claim( int $id ): bool {
 		global $wpdb;
 		$table = Sesan_Install::queue_table();
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Internal table name, not user input.
 		$n = $wpdb->query( $wpdb->prepare( "UPDATE {$table} SET status = 'sending', attempts = attempts + 1, claimed_at = %s WHERE id = %d AND status = 'pending'", current_time( 'mysql', true ), $id ) );
 		return 1 === $n;
 	}
@@ -142,11 +142,11 @@ class Sesan_Queue {
 		global $wpdb;
 		$table = Sesan_Install::queue_table();
 		if ( null === $error ) {
-			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery
+			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Internal table name, not user input.
 			$wpdb->query( $wpdb->prepare( "UPDATE {$table} SET status = 'sent', sent_at = %s WHERE id = %d", current_time( 'mysql', true ), $id ) );
 			return;
 		}
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Internal table name, not user input.
 		$wpdb->query( $wpdb->prepare( "UPDATE {$table} SET last_error = %s, status = IF(attempts >= %d, 'failed', 'pending') WHERE id = %d", $error, self::MAX_ATTEMPTS, $id ) );
 	}
 
@@ -159,7 +159,7 @@ class Sesan_Queue {
 		global $wpdb;
 		$table  = Sesan_Install::queue_table();
 		$cutoff = gmdate( 'Y-m-d H:i:s', time() - self::STALE_CLAIM );
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Internal table name, not user input.
 		$wpdb->query( $wpdb->prepare( "UPDATE {$table} SET last_error = 'Interrupted', status = IF(attempts >= %d, 'failed', 'pending') WHERE status = 'sending' AND claimed_at < %s", self::MAX_ATTEMPTS, $cutoff ) );
 	}
 
@@ -172,7 +172,7 @@ class Sesan_Queue {
 	public static function drop_for_subscriber( int $subscriber_id ): void {
 		global $wpdb;
 		$table = Sesan_Install::queue_table();
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Internal table name, not user input.
 		$wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE subscriber_id = %d AND status IN ('pending','failed')", $subscriber_id ) );
 	}
 
@@ -185,7 +185,7 @@ class Sesan_Queue {
 	public static function status_for_post( int $post_id ): array {
 		global $wpdb;
 		$table = Sesan_Install::queue_table();
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Internal table name, not user input.
 		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT status, COUNT(*) AS n FROM {$table} WHERE post_id = %d GROUP BY status", $post_id ) );
 		$out  = array(
 			'total'   => 0,
@@ -210,7 +210,7 @@ class Sesan_Queue {
 	public static function retry_failed( int $post_id ): int {
 		global $wpdb;
 		$table = Sesan_Install::queue_table();
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Internal table name, not user input.
 		return (int) $wpdb->query( $wpdb->prepare( "UPDATE {$table} SET status = 'pending', attempts = 0 WHERE post_id = %d AND status = 'failed'", $post_id ) );
 	}
 }

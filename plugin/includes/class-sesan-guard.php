@@ -134,6 +134,7 @@ class Sesan_Guard {
 	 */
 	public static function verify_turnstile( string $response, string $ip ): bool {
 		$result = wp_remote_post(
+			// phpcs:ignore PluginCheck.CodeAnalysis.Offloading.OffloadedContent -- Optional Turnstile verification, disclosed in readme.txt.
 			'https://challenges.cloudflare.com/turnstile/v0/siteverify',
 			array(
 				'timeout' => 10,

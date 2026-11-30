@@ -1,0 +1,447 @@
+# Copyright (C) 2026 
+# This file is distributed under the MIT.
+msgid ""
+msgstr ""
+"Project-Id-Version: Simplest Email Subscribe and Notify 0.1.0\n"
+"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/simplest-email-subscribe-and-notify\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"POT-Creation-Date: 2026-11-30T03:11:19+00:00\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"X-Generator: WP-CLI 2.12.0\n"
+"X-Domain: simplest-email-subscribe-and-notify\n"
+
+#. Plugin Name of the plugin
+#: simplest-email-subscribe-and-notify.php
+#: includes/class-sesan-privacy.php:43
+msgid "Simplest Email Subscribe and Notify"
+msgstr ""
+
+#. Description of the plugin
+#: simplest-email-subscribe-and-notify.php
+msgid "A minimal email subscribe form that notifies subscribers when you publish a post."
+msgstr ""
+
+#: includes/class-sesan-admin-settings.php:40
+#: includes/class-sesan-admin-settings.php:41
+#: includes/class-sesan-admin-settings.php:235
+msgid "Subscribe and Notify"
+msgstr ""
+
+#: includes/class-sesan-admin-settings.php:56
+msgid "Settings"
+msgstr ""
+
+#: includes/class-sesan-admin-settings.php:97
+msgid "Sending"
+msgstr ""
+
+#: includes/class-sesan-admin-settings.php:98
+msgid "Emails per batch"
+msgstr ""
+
+#: includes/class-sesan-admin-settings.php:100
+#: includes/class-sesan-privacy.php:109
+#: includes/class-sesan-subscribers-list-table.php:59
+msgid "Email"
+msgstr ""
+
+#: includes/class-sesan-admin-settings.php:102
+msgid "Subject"
+msgstr ""
+
+#: includes/class-sesan-admin-settings.php:103
+msgid "Intro"
+msgstr ""
+
+#: includes/class-sesan-admin-settings.php:104
+msgid "Button label"
+msgstr ""
+
+#: includes/class-sesan-admin-settings.php:105
+msgid "Footer"
+msgstr ""
+
+#: includes/class-sesan-admin-settings.php:106
+msgid "Postal address"
+msgstr ""
+
+#: includes/class-sesan-admin-settings.php:123
+msgid "Spam protection"
+msgstr ""
+
+#: includes/class-sesan-admin-settings.php:124
+msgid "Where does your server get visitor IPs?"
+msgstr ""
+
+#: includes/class-sesan-admin-settings.php:127
+msgid "Turnstile site key"
+msgstr ""
+
+#: includes/class-sesan-admin-settings.php:137
+msgid "Turnstile secret key"
+msgstr ""
+
+#: includes/class-sesan-admin-settings.php:146
+msgid "Placeholders you can use:"
+msgstr ""
+
+#: includes/class-sesan-admin-settings.php:189
+msgid "Saved — leave blank to keep"
+msgstr ""
+
+#: includes/class-sesan-admin-settings.php:195
+msgid "Clear"
+msgstr ""
+
+#: includes/class-sesan-admin-settings.php:208
+msgid "Directly from the connection (default)"
+msgstr ""
+
+#: includes/class-sesan-admin-settings.php:209
+msgid "Behind Cloudflare"
+msgstr ""
+
+#: includes/class-sesan-admin-settings.php:210
+msgid "Behind another proxy or load balancer"
+msgstr ""
+
+#: includes/class-sesan-admin-settings.php:220
+msgid "Your IP as seen with this setting:"
+msgstr ""
+
+#: includes/class-sesan-admin-settings.php:221
+msgid "unknown"
+msgstr ""
+
+#: includes/class-sesan-admin-settings.php:238
+msgid "No SMTP plugin detected. Emails will be sent with your server's default mail, which often lands in spam. Install an SMTP plugin such as WP Mail SMTP."
+msgstr ""
+
+#. translators: %s: email address.
+#: includes/class-sesan-admin-settings.php:246
+#, php-format
+msgid "Test email sent to %s."
+msgstr ""
+
+#: includes/class-sesan-admin-settings.php:251
+msgid "The test email could not be sent. Check your SMTP plugin's settings."
+msgstr ""
+
+#: includes/class-sesan-admin-settings.php:260
+msgid "Test email"
+msgstr ""
+
+#: includes/class-sesan-admin-settings.php:264
+msgid "Send test email"
+msgstr ""
+
+#: includes/class-sesan-admin-settings.php:276
+#: includes/class-sesan-admin-subscribers.php:115
+#: includes/class-sesan-trigger.php:209
+msgid "You are not allowed to do that."
+msgstr ""
+
+#: includes/class-sesan-admin-subscribers.php:39
+#: includes/class-sesan-admin-subscribers.php:40
+#: includes/class-sesan-admin-subscribers.php:226
+msgid "Subscribers"
+msgstr ""
+
+#: includes/class-sesan-admin-subscribers.php:195
+msgid "Subscriber added."
+msgstr ""
+
+#: includes/class-sesan-admin-subscribers.php:196
+msgid "Confirmation email sent. The subscriber is pending until they confirm."
+msgstr ""
+
+#: includes/class-sesan-admin-subscribers.php:197
+msgid "That address is already subscribed or pending. Nothing was changed."
+msgstr ""
+
+#: includes/class-sesan-admin-subscribers.php:198
+msgid "That is not a valid email address."
+msgstr ""
+
+#. translators: %d: number of subscribers.
+#: includes/class-sesan-admin-subscribers.php:203
+#, php-format
+msgid "%d subscriber deleted."
+msgid_plural "%d subscribers deleted."
+msgstr[0] ""
+msgstr[1] ""
+
+#: includes/class-sesan-admin-subscribers.php:229
+#: includes/class-sesan-admin-subscribers.php:236
+msgid "Add subscriber"
+msgstr ""
+
+#: includes/class-sesan-admin-subscribers.php:233
+#: includes/class-sesan-signup.php:142
+msgid "Email address"
+msgstr ""
+
+#: includes/class-sesan-admin-subscribers.php:234
+msgid "name@example.com"
+msgstr ""
+
+#: includes/class-sesan-admin-subscribers.php:235
+msgid "Already consented — skip confirmation"
+msgstr ""
+
+#: includes/class-sesan-admin-subscribers.php:246
+msgid "Search subscribers"
+msgstr ""
+
+#: includes/class-sesan-install.php:183
+msgid "Every minute"
+msgstr ""
+
+#: includes/class-sesan-mailer.php:142
+#: templates/email.php:51
+msgid "Manage your subscription"
+msgstr ""
+
+#: includes/class-sesan-mailer.php:143
+#: includes/class-sesan-pages.php:219
+#: includes/class-sesan-pages.php:250
+#: templates/email.php:51
+msgid "Unsubscribe"
+msgstr ""
+
+#: includes/class-sesan-mailer.php:241
+msgid "The email could not be sent."
+msgstr ""
+
+#: includes/class-sesan-mailer.php:281
+#: templates/email.php:49
+msgid "If you didn't request this, ignore this email — you won't be subscribed."
+msgstr ""
+
+#. translators: %s: site name.
+#: includes/class-sesan-mailer.php:305
+#, php-format
+msgid "Confirm your subscription to %s"
+msgstr ""
+
+#. translators: %s: site name.
+#: includes/class-sesan-mailer.php:307
+#, php-format
+msgid "Please confirm your subscription to %s."
+msgstr ""
+
+#: includes/class-sesan-mailer.php:308
+#: includes/class-sesan-pages.php:195
+msgid "Confirm subscription"
+msgstr ""
+
+#. translators: %s: site name.
+#: includes/class-sesan-mailer.php:325
+#, php-format
+msgid "Confirm your new email address for %s"
+msgstr ""
+
+#. translators: %s: site name.
+#: includes/class-sesan-mailer.php:327
+#, php-format
+msgid "Please confirm this as your new email address for %s."
+msgstr ""
+
+#: includes/class-sesan-mailer.php:328
+#: includes/class-sesan-pages.php:295
+#: includes/class-sesan-pages.php:296
+msgid "Confirm new address"
+msgstr ""
+
+#: includes/class-sesan-mailer.php:350
+msgid "Sample post title"
+msgstr ""
+
+#: includes/class-sesan-mailer.php:351
+msgid "This is a sample excerpt for your test email."
+msgstr ""
+
+#: includes/class-sesan-pages.php:173
+msgid "Link not valid"
+msgstr ""
+
+#: includes/class-sesan-pages.php:174
+msgid "This link is invalid or has expired."
+msgstr ""
+
+#: includes/class-sesan-pages.php:175
+msgid "Go to the home page"
+msgstr ""
+
+#. translators: %s: site name (already escaped).
+#: includes/class-sesan-pages.php:208
+#, php-format
+msgid "You're subscribed to %s."
+msgstr ""
+
+#: includes/class-sesan-pages.php:209
+#: includes/class-sesan-privacy.php:117
+#: includes/class-sesan-subscribers-list-table.php:61
+msgid "Subscribed"
+msgstr ""
+
+#: includes/class-sesan-pages.php:231
+msgid "Unsubscribed"
+msgstr ""
+
+#: includes/class-sesan-pages.php:231
+msgid "You've been unsubscribed."
+msgstr ""
+
+#. translators: %s: email address (already escaped).
+#: includes/class-sesan-pages.php:247
+#, php-format
+msgid "Subscribed address: %s"
+msgstr ""
+
+#: includes/class-sesan-pages.php:251
+#: includes/class-sesan-pages.php:254
+msgid "Change email"
+msgstr ""
+
+#: includes/class-sesan-pages.php:252
+msgid "New email address"
+msgstr ""
+
+#: includes/class-sesan-pages.php:255
+msgid "Manage subscription"
+msgstr ""
+
+#: includes/class-sesan-pages.php:269
+#: includes/class-sesan-signup.php:132
+msgid "Please enter a valid email address."
+msgstr ""
+
+#: includes/class-sesan-pages.php:272
+msgid "Check your new inbox to confirm the change."
+msgstr ""
+
+#: includes/class-sesan-pages.php:273
+msgid "Check your inbox"
+msgstr ""
+
+#. translators: %s: new email address.
+#: includes/class-sesan-pages.php:294
+#, php-format
+msgid "Confirm new address %s"
+msgstr ""
+
+#: includes/class-sesan-pages.php:311
+msgid "Email updated"
+msgstr ""
+
+#: includes/class-sesan-pages.php:312
+msgid "Your email address has been updated."
+msgstr ""
+
+#: includes/class-sesan-privacy.php:55
+msgid "When you subscribe by email, we store your email address, your subscription status, and the times you signed up and confirmed. We use this only to send you notifications about new posts."
+msgstr ""
+
+#: includes/class-sesan-privacy.php:56
+msgid "We do no tracking. Emails contain no tracking pixels and links are not tracked."
+msgstr ""
+
+#: includes/class-sesan-privacy.php:57
+msgid "Your data is deleted when you unsubscribe. Signups that are never confirmed are deleted after 7 days."
+msgstr ""
+
+#: includes/class-sesan-privacy.php:58
+msgid "To limit abuse, the signup form stores a one-way hash of your IP address for up to one hour. The address itself is not stored."
+msgstr ""
+
+#: includes/class-sesan-privacy.php:59
+msgid "If Cloudflare Turnstile is enabled, the signup form loads a script from Cloudflare and sends your response to Cloudflare for verification."
+msgstr ""
+
+#: includes/class-sesan-privacy.php:60
+msgid "Email is sent through the mail service configured for this site."
+msgstr ""
+
+#: includes/class-sesan-privacy.php:73
+#: includes/class-sesan-privacy.php:87
+#: includes/class-sesan-privacy.php:105
+msgid "Email subscription"
+msgstr ""
+
+#: includes/class-sesan-privacy.php:113
+#: includes/class-sesan-subscribers-list-table.php:60
+msgid "Status"
+msgstr ""
+
+#: includes/class-sesan-privacy.php:121
+msgid "Confirmed"
+msgstr ""
+
+#: includes/class-sesan-signup.php:130
+msgid "Check your inbox to confirm your subscription."
+msgstr ""
+
+#: includes/class-sesan-signup.php:146
+msgid "Leave this field empty"
+msgstr ""
+
+#: includes/class-sesan-signup.php:152
+msgid "Subscribe"
+msgstr ""
+
+#: includes/class-sesan-subscribers-list-table.php:83
+#: includes/class-sesan-subscribers-list-table.php:180
+msgid "Delete"
+msgstr ""
+
+#: includes/class-sesan-subscribers-list-table.php:96
+msgid "All"
+msgstr ""
+
+#: includes/class-sesan-subscribers-list-table.php:97
+#: includes/class-sesan-subscribers-list-table.php:192
+msgid "Active"
+msgstr ""
+
+#: includes/class-sesan-subscribers-list-table.php:98
+#: includes/class-sesan-subscribers-list-table.php:192
+msgid "Pending"
+msgstr ""
+
+#: includes/class-sesan-subscribers-list-table.php:211
+msgid "No subscribers found."
+msgstr ""
+
+#: includes/class-sesan-trigger.php:142
+msgid "Subscriber notifications"
+msgstr ""
+
+#: includes/class-sesan-trigger.php:159
+#: assets/editor-panel.js:30
+msgid "Don't notify subscribers"
+msgstr ""
+
+#. translators: 1: emails sent, 2: total recipients, 3: failed count.
+#: includes/class-sesan-trigger.php:168
+#, php-format
+msgid "Sent %1$d of %2$d, %3$d failed"
+msgstr ""
+
+#: includes/class-sesan-trigger.php:176
+msgid "Retry failed"
+msgstr ""
+
+#: blocks/subscribe/block.json
+msgctxt "block title"
+msgid "Email Subscribe"
+msgstr ""
+
+#: blocks/subscribe/block.json
+msgctxt "block description"
+msgid "A simple email subscription form."
+msgstr ""

@@ -120,7 +120,7 @@ class Sesan_Signup {
 
 		wp_enqueue_script( 'sesan-signup', SESAN_URL . 'assets/signup.js', array(), SESAN_VERSION, array( 'strategy' => 'defer' ) );
 		if ( $turnstile ) {
-			wp_enqueue_script( 'sesan-turnstile', 'https://challenges.cloudflare.com/turnstile/v0/api.js', array(), null, array( 'strategy' => 'async' ) ); // phpcs:ignore WordPress.WP.EnqueuedResourceParameters.MissingVersion -- Remote script versioned by Cloudflare.
+			wp_enqueue_script( 'sesan-turnstile', 'https://challenges.cloudflare.com/turnstile/v0/api.js', array(), null, array( 'strategy' => 'async' ) ); // phpcs:ignore WordPress.WP.EnqueuedResourceParameters.MissingVersion, PluginCheck.CodeAnalysis.EnqueuedResourceOffloading.OffloadedContent -- Optional Turnstile widget must load from Cloudflare (disclosed in readme.txt).
 		}
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display-only flag.

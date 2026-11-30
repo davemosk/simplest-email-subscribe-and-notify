@@ -165,7 +165,7 @@ class Sesan_Install {
 	public static function drop_tables(): void {
 		global $wpdb;
 		// Table names are internal, not user input; there is nothing to cache.
-		// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery
+		// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery, PluginCheck.Security.DirectDB.UnescapedDBParameter
 		$wpdb->query( 'DROP TABLE IF EXISTS ' . self::subscribers_table() );
 		$wpdb->query( 'DROP TABLE IF EXISTS ' . self::queue_table() );
 		// phpcs:enable
