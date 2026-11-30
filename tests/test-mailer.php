@@ -70,6 +70,64 @@ class Sesan_Test_Mailer extends WP_UnitTestCase {
 		return tests_retrieve_phpmailer_instance();
 	}
 
+	/**
+	 * Greeting cases.
+	 *
+	 * @return array
+	 */
+	public function greeting_cases(): array {
+		return array(
+			array( 'Kia ora {first_name}', 'Aroha', 'Kia ora Aroha' ),
+			array( 'Kia ora {first_name}', '', 'Kia ora' ),
+			array( 'Hi {first_name},', '', 'Hi,' ),
+			array( 'Hello, {first_name}!', '', 'Hello!' ),
+			array( 'Welcome', 'Aroha', 'Welcome' ),
+			array( '', 'Aroha', '' ),
+		);
+	}
+
+	/**
+	 * @dataProvider greeting_cases
+	 */
+	public function test_render_greeting_rules( $template, $name, $expected ) {
+		$this->assertSame( $expected, Sesan_Mailer::render_greeting( $template, $name ) );
+	}
+
+	public function test_notification_has_greeting_line_escaped() {
+		global $wpdb;
+		$sub = Sesan_Subscribers::create( 'greet@example.com', 'active', 'Aroha' );
+		$wpdb->update( $wpdb->prefix . 'sesan_subscribers', array( 'first_name' => '<script>x</script> & Co' ), array( 'id' => $sub->id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$sub = Sesan_Subscribers::find( (int) $sub->id );
+		$r   = Sesan_Mailer::render_notification( $this->post(), $sub );
+		$this->assertStringNotContainsString( '<script>', $r['html'] );
+		$this->assertStringContainsString( 'Hi &lt;script&gt;x&lt;/script&gt; &amp; Co,', $r['html'] );
+		$this->assertStringNotContainsString( '&amp;amp;', $r['html'] );
+		$this->assertStringStartsWith( "Hi <script>x</script> & Co,\n\n", $r['text'] );
+	}
+
+	public function test_empty_greeting_setting_no_line() {
+		update_option( Sesan_Settings::OPTION, array( 'greeting' => '' ) );
+		$r = Sesan_Mailer::render_notification( $this->post(), $this->sub() );
+		$this->assertStringStartsWith( 'A new post has been published', $r['text'] );
+		$this->assertStringNotContainsString( 'Hi,', $r['html'] );
+	}
+
+	public function test_confirmation_email_has_greeting() {
+		$sub = Sesan_Subscribers::create( 'conf@example.com', 'pending', 'Aroha' );
+		reset_phpmailer_instance();
+		$this->assertTrue( Sesan_Mailer::send_confirmation( $sub ) );
+		$mail = tests_retrieve_phpmailer_instance();
+		$this->assertStringContainsString( 'Hi Aroha,', $mail->get_sent()->body );
+		$this->assertStringStartsWith( "Hi Aroha,\n\nPlease confirm", $mail->AltBody );
+	}
+
+	public function test_first_name_placeholder_in_intro() {
+		update_option( Sesan_Settings::OPTION, array( 'intro' => 'News for {first_name}.' ) );
+		$sub = Sesan_Subscribers::create( 'ph@example.com', 'active', 'Aroha' );
+		$r   = Sesan_Mailer::render_notification( $this->post(), $sub );
+		$this->assertStringContainsString( 'News for Aroha.', $r['html'] );
+	}
+
 	public function test_subject_decodes_entities_and_strips_newlines() {
 		$r = Sesan_Mailer::render_notification( $this->post(), $this->sub() );
 		$this->assertSame( 'New post on Test Blog: Tom & Jerry’s', $r['subject'] );

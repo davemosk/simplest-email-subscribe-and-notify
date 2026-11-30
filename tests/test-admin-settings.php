@@ -157,6 +157,16 @@ class Sesan_Test_Admin_Settings extends WP_UnitTestCase {
 	/**
 	 * Placeholders, per-source IPs, menu and plugin link.
 	 */
+	public function test_settings_page_renders_greeting_field_and_checkbox() {
+		$html = $this->render();
+		$this->assertStringContainsString( 'name="sesan_settings[greeting]"', $html );
+		$this->assertStringContainsString( 'value="Hi {first_name},"', $html );
+		$this->assertStringContainsString( 'name="sesan_settings[ask_first_name]" value="0"', $html );
+		$this->assertMatchesRegularExpression( '/type="checkbox" name="sesan_settings\[ask_first_name\]" value="1" checked/', $html );
+		$this->assertStringContainsString( 'Ask for first name on the signup form', $html );
+		$this->assertStringContainsString( '<code>{first_name}</code>', $html );
+	}
+
 	public function test_page_content_and_links() {
 		$_SERVER['REMOTE_ADDR']           = '203.0.113.5';
 		$_SERVER['HTTP_CF_CONNECTING_IP'] = '198.51.100.7';

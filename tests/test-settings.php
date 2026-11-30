@@ -29,6 +29,23 @@ class Sesan_Test_Settings extends WP_UnitTestCase {
 		$this->assertSame( 'direct', $out['ip_source'] );
 	}
 
+	public function test_settings_sanitize_greeting_and_ask_first_name() {
+		$defaults = Sesan_Settings::defaults();
+		$this->assertSame( 'Hi {first_name},', $defaults['greeting'] );
+		$this->assertTrue( $defaults['ask_first_name'] );
+
+		$out = Sesan_Settings::sanitize(
+			array(
+				'greeting'       => "Kia ora <b>{first_name}</b>\nthere",
+				'ask_first_name' => '0',
+			)
+		);
+		$this->assertSame( 'Kia ora {first_name} there', $out['greeting'] );
+		$this->assertFalse( $out['ask_first_name'] );
+		$this->assertTrue( Sesan_Settings::sanitize( array( 'ask_first_name' => '1' ) )['ask_first_name'] );
+		$this->assertSame( '', Sesan_Settings::sanitize( array( 'greeting' => '' ) )['greeting'] );
+	}
+
 	public function test_default_template_text_is_translatable() {
 		$filter = static function ( $translation, $text, $domain ) {
 			return 'simplest-email-subscribe-and-notify' === $domain ? 'T:' . $text : $translation;

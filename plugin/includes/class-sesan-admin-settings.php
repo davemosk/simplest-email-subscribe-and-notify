@@ -99,6 +99,7 @@ class Sesan_Admin_Settings {
 
 		add_settings_section( 'sesan_email', __( 'Email', 'simplest-email-subscribe-and-notify' ), array( __CLASS__, 'section_email' ), self::SLUG );
 		$text = array(
+			'greeting'       => array( __( 'Greeting', 'simplest-email-subscribe-and-notify' ), false ),
 			'subject'        => array( __( 'Subject', 'simplest-email-subscribe-and-notify' ), false ),
 			'intro'          => array( __( 'Intro', 'simplest-email-subscribe-and-notify' ), true ),
 			'button_label'   => array( __( 'Button label', 'simplest-email-subscribe-and-notify' ), false ),
@@ -119,6 +120,8 @@ class Sesan_Admin_Settings {
 				)
 			);
 		}
+
+		add_settings_field( 'ask_first_name', __( 'Signup form', 'simplest-email-subscribe-and-notify' ), array( __CLASS__, 'field_ask_first_name' ), self::SLUG, 'sesan_email' );
 
 		add_settings_section( 'sesan_spam', __( 'Spam protection', 'simplest-email-subscribe-and-notify' ), '__return_null', self::SLUG );
 		add_settings_field( 'ip_source', __( 'Where does your server get visitor IPs?', 'simplest-email-subscribe-and-notify' ), array( __CLASS__, 'field_ip_source' ), self::SLUG, 'sesan_spam' );
@@ -143,7 +146,7 @@ class Sesan_Admin_Settings {
 	 * @return void
 	 */
 	public static function section_email(): void {
-		echo '<p class="description">' . esc_html__( 'Placeholders you can use:', 'simplest-email-subscribe-and-notify' ) . ' <code>{site_name}</code>, <code>{post_title}</code>, <code>{post_url}</code>, <code>{post_excerpt}</code>, <code>{manage_url}</code>, <code>{unsubscribe_url}</code></p>';
+		echo '<p class="description">' . esc_html__( 'Placeholders you can use:', 'simplest-email-subscribe-and-notify' ) . ' <code>{site_name}</code>, <code>{first_name}</code>, <code>{post_title}</code>, <code>{post_url}</code>, <code>{post_excerpt}</code>, <code>{manage_url}</code>, <code>{unsubscribe_url}</code></p>';
 	}
 
 	/**
@@ -174,6 +177,23 @@ class Sesan_Admin_Settings {
 		} else {
 			printf( '<input type="text" id="sesan_%1$s" name="%2$s" value="%3$s" class="regular-text" />', esc_attr( $key ), esc_attr( $name ), esc_attr( $value ) );
 		}
+		if ( 'greeting' === $key ) {
+			echo '<p class="description">' . esc_html__( 'Use {first_name}. If a subscriber has no first name, it is left out: "Kia ora {first_name}" becomes "Kia ora".', 'simplest-email-subscribe-and-notify' ) . '</p>';
+		}
+	}
+
+	/**
+	 * Ask-for-first-name checkbox. The hidden 0 makes an unchecked box save false.
+	 *
+	 * @return void
+	 */
+	public static function field_ask_first_name(): void {
+		printf(
+			'<input type="hidden" name="%1$s[ask_first_name]" value="0" /><label><input type="checkbox" name="%1$s[ask_first_name]" value="1"%2$s /> %3$s</label>',
+			esc_attr( Sesan_Settings::OPTION ),
+			checked( ! empty( Sesan_Settings::get( 'ask_first_name' ) ), true, false ),
+			esc_html__( 'Ask for first name on the signup form', 'simplest-email-subscribe-and-notify' )
+		);
 	}
 
 	/**

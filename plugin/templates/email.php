@@ -8,6 +8,7 @@
  *
  * Licensed under the MIT License. See LICENSE for details.
  *
+ * @var string $greeting_html
  * @var string $intro_html
  * @var string $post_title_html
  * @var string $excerpt_html
@@ -33,6 +34,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 <body style="margin:0;padding:0;background:#f4f4f4;">
 <table role="presentation" width="600" align="center" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;margin:0 auto;background:#ffffff;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.5;color:#222222;">
 <tr><td style="padding:24px;">
+<?php if ( '' !== $greeting_html ) : ?>
+<p style="margin:0 0 16px;"><?php echo $greeting_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped by the mailer. ?></p>
+<?php endif; ?>
 <p style="margin:0 0 16px;"><?php echo $intro_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped by the mailer. ?></p>
 <?php if ( '' !== $post_title_html ) : ?>
 <h1 style="margin:0 0 16px;font-size:22px;line-height:1.3;"><?php echo $post_title_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped by the mailer. ?></h1>

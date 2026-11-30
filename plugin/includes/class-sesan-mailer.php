@@ -44,12 +44,29 @@ class Sesan_Mailer {
 
 		return array(
 			'site_name'       => self::clean( (string) get_bloginfo( 'name' ) ),
+			'first_name'      => (string) ( $sub->first_name ?? '' ),
 			'post_title'      => self::clean( get_the_title( $post ) ),
 			'post_url'        => $permalink ? $permalink : '#',
 			'post_excerpt'    => $excerpt,
 			'manage_url'      => Sesan_Links::url( 'manage', $sub ),
 			'unsubscribe_url' => Sesan_Links::url( 'unsubscribe', $sub ),
 		);
+	}
+
+	/**
+	 * Build the greeting line as raw text. With no first name, {first_name}
+	 * and any whitespace or commas just before it are dropped.
+	 *
+	 * @param string $template   Greeting template.
+	 * @param string $first_name First name, or ''.
+	 * @return string
+	 */
+	public static function render_greeting( string $template, string $first_name ): string {
+		if ( '' === $first_name ) {
+			$out = preg_replace( '/[\s,]*\{first_name\}/u', '', $template );
+			return trim( (string) $out );
+		}
+		return trim( str_replace( '{first_name}', $first_name, $template ) );
 	}
 
 	/**
@@ -119,8 +136,11 @@ class Sesan_Mailer {
 		$footer = (string) Sesan_Settings::get( 'footer' );
 		$postal = (string) Sesan_Settings::get( 'postal_address' );
 
+		$greeting = self::render_greeting( (string) Sesan_Settings::get( 'greeting' ), $vars['first_name'] ?? '' );
+
 		$html = self::template(
 			array(
+				'greeting_html'       => esc_html( $greeting ),
 				'intro_html'          => self::fill( $intro, $vars, 'html' ),
 				'post_title_html'     => esc_html( $vars['post_title'] ),
 				'excerpt_html'        => esc_html( $vars['post_excerpt'] ),
@@ -135,6 +155,7 @@ class Sesan_Mailer {
 		);
 
 		$parts = array(
+			$greeting,
 			self::fill( $intro, $vars, 'text' ),
 			$vars['post_title'],
 			$vars['post_excerpt'],
@@ -284,11 +305,14 @@ class Sesan_Mailer {
 	 * @param string $intro    Intro text.
 	 * @param string $label    Button label.
 	 * @param string $link     Button link.
+	 * @param string $first_name Subscriber first name, or ''.
 	 * @return bool
 	 */
-	private static function send_confirmation_email( string $to, string $subject, string $intro, string $label, string $link ): bool {
-		$html = self::template(
+	private static function send_confirmation_email( string $to, string $subject, string $intro, string $label, string $link, string $first_name = '' ): bool {
+		$greeting = self::render_greeting( (string) Sesan_Settings::get( 'greeting' ), $first_name );
+		$html     = self::template(
 			array(
+				'greeting_html'       => esc_html( $greeting ),
 				'intro_html'          => esc_html( $intro ),
 				'post_title_html'     => '',
 				'excerpt_html'        => '',
@@ -301,7 +325,7 @@ class Sesan_Mailer {
 				'is_confirmation'     => true,
 			)
 		);
-		$text = $intro . "\n\n" . $label . ': ' . $link . "\n\n"
+		$text     = ( '' !== $greeting ? $greeting . "\n\n" : '' ) . $intro . "\n\n" . $label . ': ' . $link . "\n\n"
 			. __( "If you didn't request this, ignore this email — you won't be subscribed.", 'simplest-email-subscribe-and-notify' );
 
 		return true === self::deliver(
@@ -330,7 +354,8 @@ class Sesan_Mailer {
 			/* translators: %s: site name. */
 			sprintf( __( 'Please confirm your subscription to %s.', 'simplest-email-subscribe-and-notify' ), $site ),
 			__( 'Confirm subscription', 'simplest-email-subscribe-and-notify' ),
-			Sesan_Links::url( 'confirm', $sub )
+			Sesan_Links::url( 'confirm', $sub ),
+			(string) ( $sub->first_name ?? '' )
 		);
 	}
 
@@ -350,7 +375,8 @@ class Sesan_Mailer {
 			/* translators: %s: site name. */
 			sprintf( __( 'Please confirm this as your new email address for %s.', 'simplest-email-subscribe-and-notify' ), $site ),
 			__( 'Confirm new address', 'simplest-email-subscribe-and-notify' ),
-			Sesan_Links::url( 'change', $sub, $new_email )
+			Sesan_Links::url( 'change', $sub, $new_email ),
+			(string) ( $sub->first_name ?? '' )
 		);
 	}
 

@@ -29,6 +29,9 @@ class Sesan_Settings {
 			'turnstile_site_key'   => '',
 			'turnstile_secret_key' => '',
 			'ip_source'            => 'direct',
+			/* translators: Default greeting line. Keep {first_name} exactly as it is. */
+			'greeting'             => __( 'Hi {first_name},', 'simplest-email-subscribe-and-notify' ),
+			'ask_first_name'       => true,
 			/* translators: Default email subject. Keep {site_name} and {post_title} exactly as they are. */
 			'subject'              => __( 'New post on {site_name}: {post_title}', 'simplest-email-subscribe-and-notify' ),
 			/* translators: Default email intro. Keep {site_name} exactly as it is. */
@@ -71,14 +74,15 @@ class Sesan_Settings {
 			$out['ip_source'] = $input['ip_source'];
 		}
 
-		foreach ( array( 'turnstile_site_key', 'turnstile_secret_key', 'subject', 'intro', 'button_label', 'footer', 'postal_address' ) as $key ) {
+		foreach ( array( 'turnstile_site_key', 'turnstile_secret_key', 'greeting', 'subject', 'intro', 'button_label', 'footer', 'postal_address' ) as $key ) {
 			if ( isset( $input[ $key ] ) && is_scalar( $input[ $key ] ) ) {
 				$out[ $key ] = sanitize_textarea_field( (string) $input[ $key ] );
 			}
 		}
-		foreach ( array( 'subject', 'button_label' ) as $key ) {
+		foreach ( array( 'greeting', 'subject', 'button_label' ) as $key ) {
 			$out[ $key ] = trim( preg_replace( '/\s*[\r\n]+\s*/', ' ', $out[ $key ] ) );
 		}
+		$out['ask_first_name'] = ! empty( $input['ask_first_name'] );
 		foreach ( array( 'turnstile_site_key', 'turnstile_secret_key' ) as $key ) {
 			$out[ $key ] = trim( $out[ $key ] );
 		}
