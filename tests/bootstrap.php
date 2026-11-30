@@ -22,9 +22,7 @@ tests_add_filter(
 	'muplugins_loaded',
 	function () {
 		require dirname( __DIR__ ) . '/plugin/simplest-email-subscribe-and-notify.php';
-		if ( class_exists( 'Sesan_Install' ) ) {
-			Sesan_Install::activate( false );
-		}
+		Sesan_Install::activate( false );
 	}
 );
 

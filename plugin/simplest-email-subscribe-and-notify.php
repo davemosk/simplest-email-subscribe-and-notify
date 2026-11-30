@@ -23,6 +23,10 @@ define( 'SESAN_FILE', __FILE__ );
 define( 'SESAN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'SESAN_URL', plugin_dir_url( __FILE__ ) );
 
+require_once SESAN_DIR . 'includes/class-sesan-settings.php';
+require_once SESAN_DIR . 'includes/class-sesan-install.php';
 require_once SESAN_DIR . 'includes/class-sesan-plugin.php';
+
+register_activation_hook( SESAN_FILE, array( 'Sesan_Install', 'activate' ) );
 
 add_action( 'plugins_loaded', array( 'Sesan_Plugin', 'boot' ) );

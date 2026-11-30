@@ -22,6 +22,9 @@ class Sesan_Plugin {
 	 * @return void
 	 */
 	public static function boot(): void {
+		add_filter( 'cron_schedules', array( 'Sesan_Install', 'cron_schedules' ) ); // phpcs:ignore WordPress.WP.CronInterval.ChangeDetected -- One-minute queue schedule.
+		add_action( 'wp_initialize_site', array( 'Sesan_Install', 'on_initialize_site' ), 200 );
+		add_action( 'wp_uninitialize_site', array( 'Sesan_Install', 'on_uninitialize_site' ) );
 		// Later tasks register their hooks here.
 	}
 }

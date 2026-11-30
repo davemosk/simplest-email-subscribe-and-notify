@@ -1,0 +1,85 @@
+<?php
+/**
+ * Plugin settings: defaults, access and sanitisation.
+ *
+ * Licensed under the MIT License. See LICENSE for details.
+ *
+ * @package simplest-email-subscribe-and-notify
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Settings stored in a single per-site option.
+ */
+class Sesan_Settings {
+
+	const OPTION = 'sesan_settings';
+
+	/**
+	 * Default settings.
+	 *
+	 * @return array
+	 */
+	public static function defaults(): array {
+		return array(
+			'batch_size'           => 50,
+			'turnstile_site_key'   => '',
+			'turnstile_secret_key' => '',
+			'ip_source'            => 'direct',
+			'subject'              => 'New post on {site_name}: {post_title}',
+			'intro'                => 'A new post has been published on {site_name}.',
+			'button_label'         => 'Read the post',
+			'footer'               => "You're receiving this because you subscribed to {site_name}.",
+			'postal_address'       => '',
+		);
+	}
+
+	/**
+	 * Get one setting, falling back to its default.
+	 *
+	 * @param string $key Setting key.
+	 * @return mixed
+	 */
+	public static function get( string $key ) {
+		$defaults = self::defaults();
+		$saved    = get_option( self::OPTION, array() );
+		if ( is_array( $saved ) && array_key_exists( $key, $saved ) ) {
+			return $saved[ $key ];
+		}
+		return $defaults[ $key ] ?? null;
+	}
+
+	/**
+	 * Sanitise submitted settings. Missing keys take their defaults.
+	 *
+	 * @param array $input Raw input.
+	 * @return array
+	 */
+	public static function sanitize( array $input ): array {
+		$out = self::defaults();
+
+		if ( isset( $input['batch_size'] ) ) {
+			$out['batch_size'] = max( 1, min( 500, (int) $input['batch_size'] ) );
+		}
+		if ( isset( $input['ip_source'] ) && in_array( $input['ip_source'], array( 'direct', 'cloudflare', 'proxy' ), true ) ) {
+			$out['ip_source'] = $input['ip_source'];
+		}
+
+		foreach ( array( 'turnstile_site_key', 'turnstile_secret_key', 'subject', 'intro', 'button_label', 'footer', 'postal_address' ) as $key ) {
+			if ( isset( $input[ $key ] ) && is_scalar( $input[ $key ] ) ) {
+				$out[ $key ] = sanitize_textarea_field( (string) $input[ $key ] );
+			}
+		}
+		foreach ( array( 'subject', 'button_label' ) as $key ) {
+			$out[ $key ] = trim( preg_replace( '/\s*[\r\n]+\s*/', ' ', $out[ $key ] ) );
+		}
+		foreach ( array( 'turnstile_site_key', 'turnstile_secret_key' ) as $key ) {
+			$out[ $key ] = trim( $out[ $key ] );
+		}
+
+		return $out;
+	}
+}
