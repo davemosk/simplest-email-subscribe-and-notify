@@ -131,6 +131,30 @@ class Sesan_Install {
 		delete_option( Sesan_Settings::OPTION );
 		wp_clear_scheduled_hook( 'sesan_process_queue' );
 		wp_clear_scheduled_hook( 'sesan_daily_cleanup' );
+		delete_post_meta_by_key( '_sesan_skip' );
+		delete_post_meta_by_key( '_sesan_notified' );
+		self::delete_transients();
+	}
+
+	/**
+	 * Delete this plugin's transients (and their timeouts) for the current site.
+	 *
+	 * @return void
+	 */
+	private static function delete_transients(): void {
+		global $wpdb;
+		$prefix = $wpdb->esc_like( 'sesan_' ) . '%';
+		// One-off cleanup on uninstall; caching is irrelevant.
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery
+		$wpdb->query(
+			$wpdb->prepare(
+				"DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s",
+				$wpdb->esc_like( '_transient_' ) . $prefix,
+				$wpdb->esc_like( '_transient_timeout_' ) . $prefix
+			)
+		);
+		// phpcs:enable
+		wp_cache_flush();
 	}
 
 	/**
