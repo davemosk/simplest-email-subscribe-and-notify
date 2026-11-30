@@ -288,21 +288,29 @@ class Sesan_Test_Pages extends WP_UnitTestCase {
 	}
 
 	public function test_output_escapes_site_name() {
-		update_option( 'blogname', 'A<b>' );
+		$raw_name = static function () {
+			return 'A<b>';
+		};
+		add_filter( 'pre_option_blogname', $raw_name );
 		$sub = Sesan_Subscribers::create( $this->email(), 'pending' );
 		$r   = $this->go( 'POST', Sesan_Links::url( 'confirm', $sub ) );
+		remove_filter( 'pre_option_blogname', $raw_name );
 		$this->assertStringContainsString( 'A&lt;b&gt;', $r['body'] );
 		$this->assertStringNotContainsString( 'A<b>', $r['body'] );
 	}
 
 	public function test_maybe_handle_renders_page_escaped() {
-		update_option( 'blogname', 'A<b>' );
+		$raw_name = static function () {
+			return 'A<b>';
+		};
+		add_filter( 'pre_option_blogname', $raw_name );
 		$sub                       = Sesan_Subscribers::create( $this->email(), 'pending' );
 		$_GET                      = wp_slash( $this->args( Sesan_Links::url( 'confirm', $sub ) ) );
 		$_SERVER['REQUEST_METHOD'] = 'GET';
 		ob_start();
 		Sesan_Pages::maybe_handle();
 		$html = ob_get_clean();
+		remove_filter( 'pre_option_blogname', $raw_name );
 		$this->assertStringContainsString( '<!DOCTYPE html>', $html );
 		$this->assertStringContainsString( 'Confirm subscription', $html );
 		$this->assertStringContainsString( 'A&lt;b&gt;', $html );
