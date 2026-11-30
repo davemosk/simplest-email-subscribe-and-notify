@@ -1,5 +1,5 @@
 === Simplest Email Subscribe and Notify ===
-Contributors: davemoskovitz
+Contributors: davemosk
 Tags: subscribe, email, notification, newsletter, new post
 Requires at least: 6.2
 Tested up to: 7.1
