@@ -41,6 +41,9 @@ class Sesan_Settings {
 			/* translators: Default email footer. Keep {site_name} exactly as it is. */
 			'footer'               => __( "You're receiving this because you subscribed to {site_name}.", 'simplest-email-subscribe-and-notify' ),
 			'postal_address'       => '',
+			'from_name'            => '',
+			'from_email'           => '',
+			'reply_to'             => '',
 		);
 	}
 
@@ -91,6 +94,21 @@ class Sesan_Settings {
 		$out['ask_last_name']  = array_key_exists( 'ask_last_name', $input ) ? ! empty( $input['ask_last_name'] ) : (bool) $current['ask_last_name'];
 		foreach ( array( 'turnstile_site_key', 'turnstile_secret_key' ) as $key ) {
 			$out[ $key ] = trim( $out[ $key ] );
+		}
+
+		// From name goes into a mail header: one line, no quotes or angle brackets.
+		if ( isset( $input['from_name'] ) && is_scalar( $input['from_name'] ) ) {
+			// Strip tags, then any leftover header-significant characters, before
+			// sanitize_text_field (which would turn a lone "<" into "&lt;").
+			$name             = str_replace( array( '"', '<', '>', '\\' ), '', wp_strip_all_tags( (string) $input['from_name'] ) );
+			$name             = trim( preg_replace( '/\s+/', ' ', sanitize_text_field( $name ) ) );
+			$out['from_name'] = mb_substr( $name, 0, 100 );
+		}
+		foreach ( array( 'from_email', 'reply_to' ) as $key ) {
+			if ( isset( $input[ $key ] ) && is_scalar( $input[ $key ] ) ) {
+				$email       = sanitize_email( trim( (string) $input[ $key ] ) );
+				$out[ $key ] = is_email( $email ) ? $email : '';
+			}
 		}
 
 		// An empty secret keeps the stored one unless "Clear" was ticked.

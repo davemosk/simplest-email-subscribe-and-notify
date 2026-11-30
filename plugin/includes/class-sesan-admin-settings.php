@@ -123,6 +123,11 @@ class Sesan_Admin_Settings {
 
 		add_settings_field( 'ask_first_name', __( 'Signup form', 'simplest-email-subscribe-and-notify' ), array( __CLASS__, 'field_ask_first_name' ), self::SLUG, 'sesan_email' );
 
+		add_settings_section( 'sesan_from', __( 'Sender', 'simplest-email-subscribe-and-notify' ), array( __CLASS__, 'section_from' ), self::SLUG );
+		add_settings_field( 'from_name', __( 'From name', 'simplest-email-subscribe-and-notify' ), array( __CLASS__, 'field_from_name' ), self::SLUG, 'sesan_from', array( 'label_for' => 'sesan_from_name' ) );
+		add_settings_field( 'from_email', __( 'From email', 'simplest-email-subscribe-and-notify' ), array( __CLASS__, 'field_from_email' ), self::SLUG, 'sesan_from', array( 'label_for' => 'sesan_from_email' ) );
+		add_settings_field( 'reply_to', __( 'Reply-To', 'simplest-email-subscribe-and-notify' ), array( __CLASS__, 'field_reply_to' ), self::SLUG, 'sesan_from', array( 'label_for' => 'sesan_reply_to' ) );
+
 		add_settings_section( 'sesan_spam', __( 'Spam protection', 'simplest-email-subscribe-and-notify' ), '__return_null', self::SLUG );
 		add_settings_field( 'ip_source', __( 'Where does your server get visitor IPs?', 'simplest-email-subscribe-and-notify' ), array( __CLASS__, 'field_ip_source' ), self::SLUG, 'sesan_spam' );
 		add_settings_field(
@@ -138,6 +143,120 @@ class Sesan_Admin_Settings {
 			)
 		);
 		add_settings_field( 'turnstile_secret_key', __( 'Turnstile secret key', 'simplest-email-subscribe-and-notify' ), array( __CLASS__, 'field_secret' ), self::SLUG, 'sesan_spam', array( 'label_for' => 'sesan_turnstile_secret_key' ) );
+	}
+
+	/**
+	 * Help under the Sender section title.
+	 *
+	 * @return void
+	 */
+	public static function section_from(): void {
+		echo '<p class="description">' . esc_html__( 'Optional. Applies only to emails from this plugin. Leave empty to use your site\'s or SMTP plugin\'s defaults.', 'simplest-email-subscribe-and-notify' ) . '</p>';
+	}
+
+	/**
+	 * Whether an email's domain is the site's domain, a subdomain of it, or a parent of it.
+	 *
+	 * @param string $email Address.
+	 * @param string $host  Site host.
+	 * @return bool
+	 */
+	public static function from_domain_matches( string $email, string $host ): bool {
+		$at = strrpos( $email, '@' );
+		if ( false === $at || '' === $host ) {
+			return false;
+		}
+		$domain = strtolower( substr( $email, $at + 1 ) );
+		$host   = strtolower( $host );
+		$ends   = static function ( string $long, string $short ): bool {
+			return $long === $short || str_ends_with( $long, '.' . $short );
+		};
+		return $ends( $host, $domain ) || $ends( $domain, $host );
+	}
+
+	/**
+	 * Whether WP Mail SMTP forces its own From email or name.
+	 *
+	 * @param string $which from_email_force or from_name_force.
+	 * @return bool
+	 */
+	private static function wp_mail_smtp_forces( string $which ): bool {
+		$forced = false;
+		// Ask WP Mail SMTP itself, so wp-config constants and network settings are
+		// honoured; if it isn't active, a leftover option means nothing.
+		if ( function_exists( 'wp_mail_smtp' ) ) {
+			try {
+				$forced = (bool) wp_mail_smtp()->get_options()->get( 'mail', $which );
+			} catch ( \Throwable $e ) {
+				$forced = false;
+			}
+		}
+		/**
+		 * Filter whether WP Mail SMTP forces its own From email or name.
+		 *
+		 * @param bool   $forced Detected value.
+		 * @param string $which  from_email_force or from_name_force.
+		 */
+		return (bool) apply_filters( 'sesan_wp_mail_smtp_forces', $forced, $which );
+	}
+
+	/**
+	 * Render an email input for a settings key.
+	 *
+	 * @param string $key Settings key.
+	 * @return void
+	 */
+	private static function email_input( string $key ): void {
+		printf(
+			'<input type="email" class="regular-text" id="sesan_%1$s" name="%2$s[%1$s]" value="%3$s" />',
+			esc_attr( $key ),
+			esc_attr( Sesan_Settings::OPTION ),
+			esc_attr( (string) Sesan_Settings::get( $key ) )
+		);
+	}
+
+	/**
+	 * From email field, with deliverability and override warnings.
+	 *
+	 * @return void
+	 */
+	public static function field_from_email(): void {
+		self::email_input( 'from_email' );
+		$email = (string) Sesan_Settings::get( 'from_email' );
+		$host  = (string) wp_parse_url( home_url(), PHP_URL_HOST );
+		if ( '' !== $email && ! self::from_domain_matches( $email, $host ) ) {
+			echo '<p class="description"><strong>' . esc_html__( 'This address is not on your site\'s domain. Make sure your SMTP service is allowed to send for this domain, or emails may go to spam.', 'simplest-email-subscribe-and-notify' ) . '</strong></p>';
+		}
+		if ( '' !== $email && self::wp_mail_smtp_forces( 'from_email_force' ) ) {
+			echo '<p class="description"><strong>' . esc_html__( 'WP Mail SMTP is set to force its own From email, so this field is overridden. Untick "Force From Email" in WP Mail SMTP to use it.', 'simplest-email-subscribe-and-notify' ) . '</strong></p>';
+		}
+	}
+
+	/**
+	 * From name field, with an override warning.
+	 *
+	 * @return void
+	 */
+	public static function field_from_name(): void {
+		$name = (string) Sesan_Settings::get( 'from_name' );
+		printf(
+			'<input type="text" class="regular-text" id="sesan_from_name" name="%1$s[from_name]" value="%2$s" maxlength="100" />',
+			esc_attr( Sesan_Settings::OPTION ),
+			esc_attr( $name )
+		);
+		if ( '' !== $name && self::wp_mail_smtp_forces( 'from_name_force' ) ) {
+			echo '<p class="description"><strong>' . esc_html__( 'WP Mail SMTP is set to force its own From name, so this field is overridden. Untick "Force From Name" in WP Mail SMTP to use it.', 'simplest-email-subscribe-and-notify' ) . '</strong></p>';
+		}
+	}
+
+	/**
+	 * Reply-To field.
+	 *
+	 * @return void
+	 */
+	public static function field_reply_to(): void {
+		self::email_input( 'reply_to' );
+		echo '<p class="description">' . esc_html__( 'Where replies to notification and confirmation emails go, for example a real inbox when the From address is a no-reply address.', 'simplest-email-subscribe-and-notify' ) . '</p>';
 	}
 
 	/**

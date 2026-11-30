@@ -4,7 +4,7 @@ Tags: subscribe, email, notification, newsletter, new post
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 0.4.0
+Stable tag: 0.5.0
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -65,6 +65,10 @@ For reliable timing, disable WP-Cron's page-load trigger (`define( 'DISABLE_WP_C
 
 == Frequently Asked Questions ==
 
+= Can I change who the emails come from? =
+
+Yes. Under Settings > Subscribe and Notify > Sender, set a From name, From email and Reply-To. They apply only to this plugin's emails, and empty fields keep your defaults. Use a From email on a domain your SMTP service is allowed to send for (the settings page warns if it isn't on your site's domain), or emails may go to spam. If WP Mail SMTP has "Force From Email" or "Force From Name" ticked, it overrides these fields; the settings page tells you. Other SMTP plugins, and mailers that send as a connected account (such as Gmail or Outlook sign-in), may also replace the From address.
+
 = Which SMTP plugin should I use? =
 
 Any plugin that hooks `wp_mail()` works: WP Mail SMTP, FluentSMTP, Post SMTP, Easy WP SMTP. Pick one that sends through a reputable provider (your host's relay, Amazon SES, Postmark, Mailgun and so on). Without one, mail from shared hosting often lands in spam.
@@ -111,6 +115,9 @@ Yes. Under Settings > Subscribe and Notify, edit "Greeting". The default is `Hi 
 Only if you enable Cloudflare Turnstile. See "External service" above.
 
 == Changelog ==
+
+= 0.5.0 =
+* New: optional From name, From email and Reply-To for this plugin's emails (Settings > Subscribe and Notify > Sender). Empty fields leave your site's or SMTP plugin's defaults alone. The settings page warns when the From email isn't on your site's domain, and when WP Mail SMTP is forcing its own From.
 
 = 0.4.0 =
 * New: optional last name on the signup form (setting "Ask for last name on the signup form", off by default). It is stored with the subscriber, shown in the admin list and CSV export, editable on the manage page, and not used in emails.

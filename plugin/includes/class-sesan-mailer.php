@@ -271,14 +271,36 @@ class Sesan_Mailer {
 			$error = $wp_error->get_error_message();
 		};
 		$headers = $message['headers'];
+		// Re-checked here as well as on save: values written straight to the option bypass sanitize().
+		$from_email = (string) Sesan_Settings::get( 'from_email' );
+		$from_email = is_email( $from_email ) ? $from_email : '';
+		$from_name  = trim( str_replace( array( "\r", "\n" ), ' ', (string) Sesan_Settings::get( 'from_name' ) ) );
+		$reply_to   = (string) Sesan_Settings::get( 'reply_to' );
+		$reply_to   = is_email( $reply_to ) ? $reply_to : '';
+		if ( '' !== $reply_to ) {
+			$headers[] = 'Reply-To: ' . $reply_to;
+		}
+		// Applied only around this plugin's own wp_mail() call. Priority 20 so the
+		// plugin's choice wins over plain defaults; an SMTP plugin that "forces"
+		// its From hooks later still wins, which the settings page points out.
+		$set_email = static function ( $email ) use ( $from_email ) {
+			return '' !== $from_email ? $from_email : $email;
+		};
+		$set_name  = static function ( $name ) use ( $from_name ) {
+			return '' !== $from_name ? $from_name : $name;
+		};
 
 		add_action( 'phpmailer_init', $init );
 		add_action( 'wp_mail_failed', $failed );
+		add_filter( 'wp_mail_from', $set_email, 20 );
+		add_filter( 'wp_mail_from_name', $set_name, 20 );
 		try {
 			$ok = wp_mail( $to, $message['subject'], $message['html'], $headers );
 		} finally {
 			remove_action( 'phpmailer_init', $init );
 			remove_action( 'wp_mail_failed', $failed );
+			remove_filter( 'wp_mail_from', $set_email, 20 );
+			remove_filter( 'wp_mail_from_name', $set_name, 20 );
 		}
 		if ( $ok ) {
 			return true;

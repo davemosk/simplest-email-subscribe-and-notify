@@ -363,4 +363,78 @@ class Sesan_Test_Mailer extends WP_UnitTestCase {
 		wp_mail( 'x@example.com', 'Plain', 'Body' );
 		$this->assertSame( 'mail', tests_retrieve_phpmailer_instance()->Mailer );
 	}
+
+	public function test_from_and_reply_to_apply_to_plugin_mail_only() {
+		update_option(
+			Sesan_Settings::OPTION,
+			array(
+				'from_name'  => 'Reshape Updates',
+				'from_email' => 'news@example.org',
+				'reply_to'   => 'editor@example.org',
+			)
+		);
+		$sub = Sesan_Subscribers::create( 'r@example.com', 'active', 'Ann' );
+		$this->assertTrue( Sesan_Mailer::send_notification( $this->post(), $sub ) );
+		$mail = tests_retrieve_phpmailer_instance();
+		$this->assertSame( 'news@example.org', $mail->From );
+		$this->assertSame( 'Reshape Updates', $mail->FromName );
+		$this->assertStringContainsString( "\nReply-To: editor@example.org\n", str_replace( "\r", '', $mail->get_sent()->header ) );
+
+		reset_phpmailer_instance();
+		wp_mail( 'other@example.com', 'Other', 'Body' );
+		$other = tests_retrieve_phpmailer_instance();
+		$this->assertSame( 'site@example.com', $other->From, 'Other site mail keeps its own From.' );
+		$this->assertNotSame( 'Reshape Updates', $other->FromName );
+		$this->assertStringNotContainsString( 'Reply-To:', $other->get_sent()->header );
+	}
+
+	public function test_confirmation_mail_uses_from_settings() {
+		update_option( Sesan_Settings::OPTION, array( 'from_name' => 'Reshape Updates', 'from_email' => 'news@example.org' ) );
+		$sub = Sesan_Subscribers::create( 'p@example.com', 'pending' );
+		Sesan_Mailer::send_confirmation( $sub );
+		$mail = tests_retrieve_phpmailer_instance();
+		$this->assertSame( 'news@example.org', $mail->From );
+		$this->assertSame( 'Reshape Updates', $mail->FromName );
+	}
+
+	public function test_empty_from_settings_leave_from_alone() {
+		$sub = Sesan_Subscribers::create( 'e@example.com', 'active' );
+		$this->assertTrue( Sesan_Mailer::send_notification( $this->post(), $sub ) );
+		$mail = tests_retrieve_phpmailer_instance();
+		$this->assertSame( 'site@example.com', $mail->From );
+		$this->assertStringNotContainsString( 'Reply-To:', $mail->get_sent()->header );
+	}
+
+	public function test_unsanitised_stored_sender_values_are_rechecked_at_send_time() {
+		// Values written straight to the option (e.g. an import) bypass sanitize().
+		add_filter(
+			'pre_option_' . Sesan_Settings::OPTION,
+			static function () {
+				return array(
+					'from_name'  => "Evil\r\nBcc: x@evil.test",
+					'from_email' => 'not-an-email',
+					'reply_to'   => "a@example.org\r\nBcc: x@evil.test",
+				);
+			}
+		);
+		$sub = Sesan_Subscribers::create( 'chk@example.com', 'active' );
+		$this->assertTrue( Sesan_Mailer::send_notification( $this->post(), $sub ) );
+		$header = str_replace( "\r", '', tests_retrieve_phpmailer_instance()->get_sent()->header );
+		$this->assertDoesNotMatchRegularExpression( '/^Bcc:/mi', $header, 'No injected Bcc header line.' );
+		$this->assertStringNotContainsString( 'Reply-To:', $header, 'An invalid Reply-To is dropped.' );
+		$this->assertSame( 'site@example.com', tests_retrieve_phpmailer_instance()->From, 'An invalid From email is ignored.' );
+	}
+
+	public function test_sender_filters_removed_after_failed_send() {
+		update_option( Sesan_Settings::OPTION, array( 'from_name' => 'Reshape', 'from_email' => 'news@example.org' ) );
+		$fail = static function () {
+			return false;
+		};
+		add_filter( 'pre_wp_mail', $fail );
+		$sub = Sesan_Subscribers::create( 'f@example.com', 'active' );
+		Sesan_Mailer::send_notification( $this->post(), $sub );
+		remove_filter( 'pre_wp_mail', $fail );
+		$this->assertNotSame( 'news@example.org', apply_filters( 'wp_mail_from', 'other@example.com' ), 'The From email filter is gone after a failed send.' );
+		$this->assertSame( 'WordPress', apply_filters( 'wp_mail_from_name', 'WordPress' ), 'The From name filter is gone after a failed send.' );
+	}
 }

@@ -267,4 +267,65 @@ class Sesan_Test_Admin_Settings extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'name="sesan_settings[ask_last_name]" value="0"', $html );
 		$this->assertStringContainsString( 'Ask for last name on the signup form', $html );
 	}
+
+	/**
+	 * From/Reply-To fields render, with a domain warning and a WP Mail SMTP override warning.
+	 */
+	public function test_from_fields_and_warnings() {
+		$this->assertTrue( Sesan_Admin_Settings::from_domain_matches( 'news@thinktank.co.nz', 'reshape-test.thinktank.co.nz' ) );
+		$this->assertTrue( Sesan_Admin_Settings::from_domain_matches( 'news@mail.example.org', 'example.org' ) );
+		$this->assertTrue( Sesan_Admin_Settings::from_domain_matches( 'News@Example.org', 'example.org' ) );
+		$this->assertFalse( Sesan_Admin_Settings::from_domain_matches( 'news@gmail.com', 'example.org' ) );
+		$this->assertFalse( Sesan_Admin_Settings::from_domain_matches( 'news@notexample.org', 'example.org' ), 'Suffix must be on a label boundary.' );
+
+		update_option( Sesan_Settings::OPTION, array( 'from_email' => 'news@gmail.com' ) );
+		ob_start();
+		Sesan_Admin_Settings::field_from_email();
+		$html = (string) ob_get_clean();
+		$this->assertStringContainsString( 'type="email"', $html );
+		$this->assertStringContainsString( 'value="news@gmail.com"', $html );
+		$this->assertStringContainsString( 'Make sure your SMTP service is allowed to send for this domain', $html );
+
+		$force = static function ( $forced, $which ) {
+			return true;
+		};
+		add_filter( 'sesan_wp_mail_smtp_forces', $force, 10, 2 );
+		ob_start();
+		Sesan_Admin_Settings::field_from_email();
+		$html = (string) ob_get_clean();
+		$this->assertStringContainsString( 'WP Mail SMTP is set to force its own From email', $html );
+		$this->assertStringNotContainsString( 'force its own From name', $html, 'The name warning belongs to the name field.' );
+
+		update_option( Sesan_Settings::OPTION, array( 'from_name' => 'Reshape' ) );
+		ob_start();
+		Sesan_Admin_Settings::field_from_name();
+		$name_html = (string) ob_get_clean();
+		$this->assertStringContainsString( 'value="Reshape"', $name_html );
+		$this->assertStringContainsString( 'WP Mail SMTP is set to force its own From name', $name_html );
+
+		update_option( Sesan_Settings::OPTION, array() );
+		ob_start();
+		Sesan_Admin_Settings::field_from_email();
+		Sesan_Admin_Settings::field_from_name();
+		$empty = (string) ob_get_clean();
+		$this->assertStringNotContainsString( 'WP Mail SMTP is set to force', $empty, 'No override warning for empty fields.' );
+		remove_filter( 'sesan_wp_mail_smtp_forces', $force, 10 );
+
+		// A stale wp_mail_smtp option with the plugin inactive must not warn.
+		update_option( 'wp_mail_smtp', array( 'mail' => array( 'from_email_force' => true ) ) );
+		update_option( Sesan_Settings::OPTION, array( 'from_email' => 'news@example.org' ) );
+		ob_start();
+		Sesan_Admin_Settings::field_from_email();
+		$this->assertStringNotContainsString( 'WP Mail SMTP is set to force', (string) ob_get_clean() );
+		delete_option( 'wp_mail_smtp' );
+
+		update_option( Sesan_Settings::OPTION, array( 'from_email' => 'news@' . wp_parse_url( home_url(), PHP_URL_HOST ) ) );
+		ob_start();
+		Sesan_Admin_Settings::field_from_email();
+		$this->assertStringNotContainsString( 'Make sure your SMTP service', (string) ob_get_clean() );
+
+		ob_start();
+		Sesan_Admin_Settings::field_reply_to();
+		$this->assertStringContainsString( 'name="sesan_settings[reply_to]"', (string) ob_get_clean() );
+	}
 }

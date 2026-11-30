@@ -89,4 +89,27 @@ class Sesan_Test_Settings extends WP_UnitTestCase {
 		$this->assertTrue( Sesan_Settings::sanitize( array( 'greeting' => 'Hi' ) )['ask_last_name'], 'Missing key keeps the stored value.' );
 		$this->assertFalse( Sesan_Settings::sanitize( array( 'ask_last_name' => '0' ) )['ask_last_name'] );
 	}
+
+	public function test_sanitize_from_and_reply_to() {
+		$d = Sesan_Settings::defaults();
+		$this->assertSame( '', $d['from_name'] );
+		$this->assertSame( '', $d['from_email'] );
+		$this->assertSame( '', $d['reply_to'] );
+
+		$out = Sesan_Settings::sanitize(
+			array(
+				'from_name'  => "Reshape <b>Updates</b>\r\nBcc: x@evil.test",
+				'from_email' => ' News@Example.org ',
+				'reply_to'   => 'not an email',
+			)
+		);
+		$this->assertSame( 'Reshape Updates Bcc: x@evil.test', $out['from_name'], 'Tags and line breaks are removed.' );
+		$this->assertStringNotContainsString( "\n", $out['from_name'] );
+		$this->assertSame( 'News@Example.org', $out['from_email'] );
+		$this->assertSame( '', $out['reply_to'], 'An invalid address is cleared.' );
+		$this->assertSame( 'Quote', Sesan_Settings::sanitize( array( 'from_name' => '"Quote" <>' ) )['from_name'], 'Quotes and angle brackets are removed.' );
+		$this->assertSame( 100, mb_strlen( Sesan_Settings::sanitize( array( 'from_name' => str_repeat( 'é', 150 ) ) )['from_name'] ) );
+		$this->assertSame( 'Foo Bar', Sesan_Settings::sanitize( array( 'from_name' => 'Foo < Bar' ) )['from_name'], 'A lone < is removed, not stored as &lt;.' );
+		$this->assertSame( 'Back slash', Sesan_Settings::sanitize( array( 'from_name' => 'Back\\ slash' ) )['from_name'] );
+	}
 }
