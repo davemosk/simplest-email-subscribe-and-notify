@@ -12,7 +12,7 @@ Let visitors subscribe by email and get a message when you publish a new post. N
 
 == Description ==
 
-Simplest Email Subscribe and Notify does one thing: visitors enter their email address, confirm it, and from then on receive an email with the title, excerpt and link whenever you publish a new post.
+Simplest Email Subscribe and Notify does one thing: visitors enter their email address, confirm it, and from then on receive an email with the title, the start of the post and a link whenever you publish a new post.
 
 It is deliberately small. There are no campaigns, segments, automations, analytics or tracking of any kind.
 
@@ -24,10 +24,10 @@ It is deliberately small. There are no campaigns, segments, automations, analyti
 * A visible Unsubscribe and Manage link in every notification email. They cannot be edited away.
 * Notifications go out once per post, in batches, through a queue processed by WP-Cron. Publishing never waits on mail. Each run sends one batch (default 20 emails) and runs come about a minute apart, so sending is gently paced; lower "Emails per batch" for a slower trickle.
 * Per-post "Don't notify subscribers" checkbox, with sent / failed counts and a "Retry failed" button after publishing.
-* Spam protection that is always on: honeypot, minimum time on form, and a per-IP rate limit. Optional Cloudflare Turnstile, recommended if bots are signing up addresses.
+* Spam protection that is always on: honeypot, minimum time on form, and rate limits (5 signups per hour per IP, 3 emails per day per address). Optional Cloudflare Turnstile, recommended if bots are signing up addresses.
 * The signup response is identical whether or not an address is already subscribed, so addresses cannot be enumerated.
-* Optional first and last name on the signup form (last name is off by default), and a configurable greeting at the top of each email (for example `Kia ora {first_name}`).
-* A subscribers screen to search, add and delete subscribers, with CSV import and export.
+* Optional first and last name on the signup form (both on by default), and a configurable greeting at the top of each email (for example `Kia ora {first_name}`).
+* A subscribers screen to search, add, edit and delete subscribers, with CSV import and export.
 * Privacy policy text, personal data exporter and eraser.
 * Works on multisite. Every site has its own subscribers, settings and template.
 
@@ -83,7 +83,7 @@ The per-IP rate limit needs the visitor's real IP. In Settings, "Visitor IP sour
 
 = Why no open tracking? =
 
-Tracking pixels and rewritten links need extra data about your readers, are unreliable, and are unnecessary for a "new post" notice. The plugin stores only the email address, status, dates and the secret used to sign links.
+Tracking pixels and rewritten links need extra data about your readers, are unreliable, and are unnecessary for a "new post" notice. The plugin stores only the email address, first and last name (if given), status, dates and the secret used to sign links.
 
 = Why did my post not send a notification? =
 

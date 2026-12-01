@@ -7,13 +7,13 @@ Simplicity is the governing value. When in doubt, it is left out.
 ## What it does
 
 - Subscribe form via `[sesan_subscribe]` or the `sesan/subscribe` block ("Email Subscribe" in the inserter). The form posts to `wp-admin/admin-post.php`, which must be reachable by logged-out visitors; some wp-admin hardening blocks it.
-- Double opt-in by email; signed links, no accounts. Opening a link never changes anything by itself (email security scanners open links); actions need a POST. On the confirm page a small script submits the form for real browsers, so people don't need an extra click, with the button as a no-JavaScript fallback. Scanners that run JavaScript could still confirm; this is the trade-off for one less click.
-- One notification per post, queued and sent in batches by WP-Cron through `wp_mail()`. Each run sends one batch ("Emails per batch", default 20) and runs are about a minute apart, so 1,000 subscribers take about 50 minutes. Lower the batch size for a slower trickle.
+- Double opt-in by email; signed links, no accounts. Opening a link never changes anything by itself (email security scanners open links); actions need a POST. On the confirm page a small script submits the form for real browsers, so people don't need an extra click, with the button as a no-JavaScript fallback. Scanners that run JavaScript could still confirm; this is the trade-off for one less click. Confirm and change-of-address links expire after 48 hours; Manage and Unsubscribe links don't expire.
+- One notification per post, queued and sent in batches by WP-Cron through `wp_mail()`. Each run sends one batch ("Emails per batch", default 20) and runs are about a minute apart, so 1,000 subscribers take about 50 minutes. Lower the batch size for a slower trickle. A failed email is tried up to 3 times. If the post is unpublished or given a password while sending, the remaining emails are cancelled.
 - Every notification has visible Unsubscribe and Manage links plus `List-Unsubscribe` and `List-Unsubscribe-Post` (RFC 8058) headers.
 - Unsubscribing deletes the subscriber row. Unconfirmed signups are purged after 7 days.
-- Always-on anti-abuse: honeypot, minimum form time, per-IP rate limit. Optional Cloudflare Turnstile.
+- Always-on anti-abuse: honeypot, minimum form time, and rate limits of 5 signups per hour per IP (IPv6 counted per /64 network) and 3 emails per day per address. Optional Cloudflare Turnstile.
 - Identical signup response for new, pending and active addresses (no enumeration).
-- Admin: Settings > Subscribe and Notify, and a top-level Subscribers menu. Edit a subscriber's email and names (same fields as their manage page) or delete them; admin edits apply when saved, with no confirmation email or alert. Per-post "Don't notify subscribers" toggle with send status and retry.
+- Admin: Settings > Subscribe and Notify (with a "Send test email" button that emails you), and a top-level Subscribers menu. On Subscribers, search and filter by status; add a subscriber (they get a confirmation email, unless you tick "Already consented — skip confirmation"); edit a subscriber's email and names (same fields as their manage page) or delete them. Admin edits apply when saved, with no confirmation email or alert. Per-post "Don't notify subscribers" toggle with send status and a "Retry failed" button.
 - Subscriber alerts (default on): an email when someone confirms or unsubscribes, with their name, address and the new subscriber count. Sent to the alert address, else Reply-To, else From email, else the site's administration email. Admin imports, additions and deletions don't alert.
 - Optional sender details (Settings > Subscribe and Notify > Sender): From name, From email and Reply-To, applied only to this plugin's emails. The page warns if the From email isn't on the site's domain (a deliverability risk) or if WP Mail SMTP is forcing its own From. Other SMTP plugins and connected-account mailers (Gmail, Outlook) may also replace the From address.
 - Optional first name on the signup form (setting "Ask for first name on the signup form", default on) and optional last name ("Ask for last name on the signup form", default on). Subscribers can change them on the manage page. The last name is for knowing who your subscribers are; it isn't used in emails.
@@ -32,12 +32,13 @@ No open or click tracking, no categories or digests, no multiple lists, no netwo
 
 Mail goes through `wp_mail()`. Use an SMTP plugin (WP Mail SMTP, FluentSMTP, Post SMTP, Easy WP SMTP); the settings page warns if none is detected. Without one, the plugin passes its own emails to the server's `sendmail_path` program (when usable) so the one-click `List-Unsubscribe` header is not garbled by PHP `mail()`. See "Filters" below to turn that off.
 
-If an already-subscribed address signs up again, the form gives the same answer as for anyone else and the person is emailed "You're already subscribed" with their manage link (sharing the 3-per-day per-address limit). Confirmation emails (signup, admin invite, change of address, already subscribed) are not sent during the request that triggers them, so response time does not reveal whether an address is already subscribed. They go out via WP-Cron, typically within a minute, or immediately when WP-Cron runs on page load.
+If an already-subscribed address signs up again, the form gives the same answer as for anyone else and the person is emailed "You're already subscribed" with their manage link. This shares the limit of 3 emails per address per day with signup confirmations, including the first one. Confirmation emails (signup, admin invite, change of address, already subscribed) are not sent during the request that triggers them, so response time does not reveal whether an address is already subscribed. They go out via WP-Cron, typically within a minute, or immediately when WP-Cron runs on page load.
 
 ## Filters and placeholders
 
 - `sesan_use_sendmail` (bool, default `true`): return `false` to leave PHP `mail()` alone instead of switching the plugin's own emails to `sendmail_path`.
 - `sesan_sendmail_path` (string): the sendmail command to use. Defaults to `sendmail_path` when it is set, `popen()` is available, the binary is inside `open_basedir` (if set) and executable; otherwise `''`, which means no switch.
+- `sesan_smtp_plugin_active` (bool): whether a mail plugin is handling delivery. Detected for the four plugins named above; return `true` to hide the settings page's "no SMTP plugin" warning when you use a different one.
 
 Placeholders in the subject, intro, button label, footer and postal address: `{site_name}`, `{post_title}`, `{post_url}`, `{post_excerpt}`, `{manage_url}`, `{unsubscribe_url}`. Unknown placeholders are left as typed. `{first_name}` is also available in the greeting, intro and footer.
 
@@ -55,7 +56,7 @@ A full-name column next to a last-name column (and no first-name column) is used
 
 Imported people are active immediately and receive no email: consent is assumed, so import only people who agreed. Existing subscribers keep their status and only have missing names filled in. Invalid and duplicate rows are skipped, and a summary notice is shown. If the import page says 'The link you followed has expired', the file was larger than your server's upload limit.
 
-"Export CSV" downloads `email,first_name,last_name,status,subscribed,confirmed` as UTF-8 with a BOM. Cells that start with `=`, `+`, `-`, `@`, tab or CR are prefixed with `'` to defuse spreadsheet formulas.
+"Export CSV" downloads `email,first_name,last_name,status,subscribed,confirmed` as UTF-8 with a BOM. Cells that start with `=`, `+`, `-`, `@`, tab, CR or LF are prefixed with `'` to defuse spreadsheet formulas.
 
 ## Server cron
 
