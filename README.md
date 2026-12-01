@@ -124,6 +124,19 @@ npm run plugin-check       # WordPress Plugin Check
 npm run env:stop
 ```
 
+### Local email
+
+The development site (http://localhost:8888) never sends real email. `.wp-env.json` maps `dev/mu-plugins/` into its `wp-content/mu-plugins/`, where `sesan-mail-log.php` appends every outgoing email, as raw MIME, to `wp-content/uploads/sesan-mail.log` and then discards it. It also sets the From address to `wordpress@example.test`, because PHPMailer rejects `localhost` as a sender domain. Only the development site loads it: the tests site captures mail through the WordPress test suite, and `bin/deploy.sh` ships only `plugin/`.
+
+To read the log, or to empty it:
+
+```
+npx wp-env run cli cat wp-content/uploads/sesan-mail.log
+npx wp-env run cli rm wp-content/uploads/sesan-mail.log
+```
+
+Confirmation emails and alerts are sent by WP-Cron, so they arrive in the log after the next cron run (any page load, or `npx wp-env run cli wp cron event run --due-now`).
+
 To regenerate the translation template:
 
 ```
