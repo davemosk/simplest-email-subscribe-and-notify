@@ -93,7 +93,8 @@ class Sesan_Queue {
 		$table   = Sesan_Install::queue_table();
 		$post_id = (int) $row->post_id;
 		$post    = get_post( $post_id );
-		if ( ! $post || 'publish' !== $post->post_status ) {
+		// Also stop if the post gained a password after it was queued.
+		if ( ! $post || 'publish' !== $post->post_status || '' !== $post->post_password ) {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
 			$wpdb->delete(
 				$table,

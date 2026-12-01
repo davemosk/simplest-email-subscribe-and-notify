@@ -196,6 +196,7 @@ class Sesan_Test_Csv extends WP_UnitTestCase {
 			'at'     => array( '@SUM(A1)', "'@SUM(A1)" ),
 			'tab'    => array( "\tx", "'\tx" ),
 			'cr'     => array( "\rx", "'\rx" ),
+			'lf'     => array( "\nx", "'\nx" ),
 			'normal' => array( 'Ann', 'Ann' ),
 			'empty'  => array( '', '' ),
 		);

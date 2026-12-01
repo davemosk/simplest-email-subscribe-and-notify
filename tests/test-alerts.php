@@ -49,6 +49,25 @@ class Sesan_Test_Alerts extends WP_UnitTestCase {
 		Sesan_Pages::dispatch( 'POST', $q, $post );
 	}
 
+	public function test_privacy_erasure_drops_queued_alerts_but_unsubscribe_keeps_its_own() {
+		update_option( 'admin_email', 'admin@example.com' );
+		$sub = Sesan_Subscribers::create( 'gone@example.com', 'pending', 'Gone' );
+		$this->confirm( $sub );
+		$other = Sesan_Subscribers::create( 'stay@example.com', 'pending' );
+		$this->confirm( $other );
+		$this->assertCount( 2, $this->alert_events() );
+
+		$result = Sesan_Privacy::erase( 'GONE@example.com' );
+		$this->assertTrue( $result['items_removed'] );
+		$events = $this->alert_events();
+		$this->assertCount( 1, $events );
+		$this->assertSame( 'stay@example.com', $events[0][1] );
+
+		// An ordinary unsubscribe deletes the row but its alert stays queued.
+		$this->unsubscribe( Sesan_Subscribers::find( (int) $other->id ) );
+		$this->assertContains( 'unsubscribed', array_column( $this->alert_events(), 0 ) );
+	}
+
 	public function test_recipient_falls_back_reply_to_then_from_then_admin_email() {
 		update_option( 'admin_email', 'admin@example.com' );
 		$this->assertSame( 'admin@example.com', Sesan_Alerts::recipient() );

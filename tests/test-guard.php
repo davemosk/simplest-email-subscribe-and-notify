@@ -243,6 +243,15 @@ class Sesan_Test_Guard extends WP_UnitTestCase {
 		$this->assertSame( '', Sesan_Guard::client_ip() );
 	}
 
+	public function test_rate_key_groups_ipv6_by_64() {
+		$this->assertSame( '203.0.113.7', Sesan_Guard::rate_key( '203.0.113.7' ) );
+		$this->assertSame( '2001:db8:1:2::/64', Sesan_Guard::rate_key( '2001:db8:1:2:aaaa:bbbb:cccc:dddd' ) );
+		$this->assertSame( Sesan_Guard::rate_key( '2001:db8:1:2::1' ), Sesan_Guard::rate_key( '2001:DB8:1:2:ffff::' ) );
+		$this->assertNotSame( Sesan_Guard::rate_key( '2001:db8:1:2::1' ), Sesan_Guard::rate_key( '2001:db8:1:3::1' ) );
+		$this->assertSame( '203.0.113.7', Sesan_Guard::rate_key( '::ffff:203.0.113.7' ) );
+		$this->assertSame( '', Sesan_Guard::rate_key( '' ) );
+	}
+
 	public function test_allow_limits() {
 		for ( $i = 0; $i < 5; $i++ ) {
 			$this->assertTrue( Sesan_Guard::allow( 'signup', 'ip', 5, HOUR_IN_SECONDS ) );

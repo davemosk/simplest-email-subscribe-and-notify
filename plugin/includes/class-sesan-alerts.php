@@ -101,6 +101,32 @@ class Sesan_Alerts {
 	}
 
 	/**
+	 * Drop queued alerts about an address (privacy erasure). Not done on an
+	 * ordinary delete: unsubscribing deletes the row and queues its own alert.
+	 *
+	 * @param string $email Subscriber email.
+	 * @return int Number of events removed.
+	 */
+	public static function unschedule_for( string $email ): int {
+		$email   = Sesan_Subscribers::normalize_email( $email );
+		$removed = 0;
+		$crons   = _get_cron_array();
+		if ( '' === $email ) {
+			return 0;
+		}
+		foreach ( is_array( $crons ) ? $crons : array() as $timestamp => $hooks ) {
+			foreach ( $hooks['sesan_send_alert'] ?? array() as $event ) {
+				$args = array_values( (array) ( $event['args'] ?? array() ) );
+				if ( Sesan_Subscribers::normalize_email( (string) ( $args[1] ?? '' ) ) === $email
+					&& wp_unschedule_event( (int) $timestamp, 'sesan_send_alert', $event['args'] ) ) {
+					++$removed;
+				}
+			}
+		}
+		return $removed;
+	}
+
+	/**
 	 * Cron handler: send one alert.
 	 *
 	 * @param string $type       subscribed or unsubscribed.

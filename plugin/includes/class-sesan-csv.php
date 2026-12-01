@@ -164,7 +164,7 @@ class Sesan_Csv {
 	 * @return string
 	 */
 	public static function cell( string $value ): string {
-		if ( '' !== $value && false !== strpos( "=+-@\t\r", $value[0] ) ) {
+		if ( '' !== $value && false !== strpos( "=+-@\t\r\n", $value[0] ) ) {
 			return "'" . $value;
 		}
 		return $value;

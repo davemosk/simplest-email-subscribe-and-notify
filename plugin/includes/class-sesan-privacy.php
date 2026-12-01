@@ -172,6 +172,7 @@ class Sesan_Privacy {
 	public static function erase( $email ): array {
 		$row     = Sesan_Subscribers::find_by_email( (string) $email );
 		$removed = Sesan_Mailer::unschedule_changes_to( (string) $email ) > 0;
+		$removed = Sesan_Alerts::unschedule_for( (string) $email ) > 0 || $removed;
 		if ( $row ) {
 			Sesan_Mailer::unschedule_for_subscriber( (int) $row->id );
 			Sesan_Subscribers::delete( (int) $row->id );

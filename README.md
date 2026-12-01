@@ -99,7 +99,9 @@ If your server already restores the real IP (Apache `mod_remoteip`, nginx `real_
 
 ## Cloudflare Turnstile (optional)
 
-Off by default. With a site key and secret key set, the form loads `https://challenges.cloudflare.com/turnstile/v0/api.js` and the server verifies tokens at `https://challenges.cloudflare.com/turnstile/v0/siteverify`. Verification sends Cloudflare the Turnstile response token and the visitor's IP address. Nothing is sent to Cloudflare if the keys are not set.
+Off by default. The always-on checks stop simple bots, and double opt-in means a bot can never actually subscribe anyone, but a determined bot can still make your site send confirmation emails to addresses it doesn't own. The minimum-form-time check needs JavaScript, so it is skipped for visitors (and bots) without it. If you see signups you didn't expect, turn Turnstile on.
+
+With a site key and secret key set, the form loads `https://challenges.cloudflare.com/turnstile/v0/api.js` and the server verifies tokens at `https://challenges.cloudflare.com/turnstile/v0/siteverify`. Verification sends Cloudflare the Turnstile response token and the visitor's IP address. Nothing is sent to Cloudflare if the keys are not set.
 
 - [Cloudflare website terms](https://www.cloudflare.com/website-terms/)
 - [Cloudflare privacy policy](https://www.cloudflare.com/privacypolicy/)

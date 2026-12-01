@@ -209,10 +209,55 @@ class Sesan_Test_Signup extends WP_UnitTestCase {
 	public function test_pending_resend_capped_after_three() {
 		$email = $this->email();
 		$this->assertSame( 'created', Sesan_Signup::process( array( 'email' => $email ), $this->ip() ) );
-		for ( $i = 0; $i < 3; $i++ ) {
+		// The first confirmation counts, so three emails in all per day.
+		for ( $i = 0; $i < 2; $i++ ) {
 			$this->assertSame( 'resent', Sesan_Signup::process( array( 'email' => $email ), $this->ip() ) );
 		}
 		$this->assertSame( 'capped', Sesan_Signup::process( array( 'email' => $email ), $this->ip() ) );
+	}
+
+	/**
+	 * Failed Turnstile attempts count toward the IP limit, and once limited
+	 * no further verification requests are made.
+	 */
+	public function test_turnstile_attempts_are_rate_limited_before_verifying() {
+		update_option(
+			Sesan_Settings::OPTION,
+			array(
+				'turnstile_site_key'   => 'site',
+				'turnstile_secret_key' => 'secret',
+			)
+		);
+		$calls = 0;
+		add_filter(
+			'pre_http_request',
+			static function () use ( &$calls ) {
+				++$calls;
+				return array(
+					'response' => array( 'code' => 200, 'message' => 'OK' ),
+					'body'     => wp_json_encode( array( 'success' => false ) ),
+					'headers'  => array(),
+				);
+			}
+		);
+		$ip     = $this->ip();
+		$fields = array( 'cf-turnstile-response' => 'junk' );
+		for ( $i = 0; $i < 5; $i++ ) {
+			$this->assertSame( 'blocked', Sesan_Signup::process( $fields + array( 'email' => $this->email() ), $ip ) );
+		}
+		$this->assertSame( 'limited', Sesan_Signup::process( $fields + array( 'email' => $this->email() ), $ip ) );
+		$this->assertSame( 5, $calls );
+	}
+
+	/**
+	 * IPv6 addresses in one /64 share a rate limit.
+	 */
+	public function test_ipv6_rate_limit_is_per_64() {
+		for ( $i = 1; $i <= 5; $i++ ) {
+			$this->assertSame( 'created', Sesan_Signup::process( array( 'email' => $this->email() ), "2001:db8:aa:bb::$i" ) );
+		}
+		$this->assertSame( 'limited', Sesan_Signup::process( array( 'email' => $this->email() ), '2001:db8:aa:bb:ffff::9' ) );
+		$this->assertSame( 'created', Sesan_Signup::process( array( 'email' => $this->email() ), '2001:db8:aa:cc::1' ) );
 	}
 
 	/**
@@ -441,15 +486,19 @@ class Sesan_Test_Signup extends WP_UnitTestCase {
 	}
 
 	/**
-	 * A pending resend updates the name only when one is given.
+	 * A pending resend fills in an empty first name but never overwrites one,
+	 * since anyone can resubmit someone else's address.
 	 */
-	public function test_pending_resend_updates_name_only_when_given() {
+	public function test_pending_resend_fills_empty_name_only() {
 		$email = $this->email();
 		Sesan_Subscribers::create( $email, 'pending', 'Old' );
-		$this->assertSame( 'resent', Sesan_Signup::process( array( 'email' => $email, 'first_name' => '' ), $this->ip() ) );
+		$this->assertSame( 'resent', Sesan_Signup::process( array( 'email' => $email, 'first_name' => 'Evil' ), $this->ip() ) );
 		$this->assertSame( 'Old', Sesan_Subscribers::find_by_email( $email )->first_name );
-		$this->assertSame( 'resent', Sesan_Signup::process( array( 'email' => $email, 'first_name' => 'Newer' ), $this->ip() ) );
-		$this->assertSame( 'Newer', Sesan_Subscribers::find_by_email( $email )->first_name );
+
+		$blank = $this->email();
+		Sesan_Subscribers::create( $blank, 'pending' );
+		$this->assertSame( 'resent', Sesan_Signup::process( array( 'email' => $blank, 'first_name' => 'Ann' ), $this->ip() ) );
+		$this->assertSame( 'Ann', Sesan_Subscribers::find_by_email( $blank )->first_name );
 	}
 
 	/**
@@ -489,7 +538,7 @@ class Sesan_Test_Signup extends WP_UnitTestCase {
 	}
 
 	/**
-	 * A pending resend updates the last name only when one is given; active addresses never change.
+	 * A pending resend fills in an empty last name but never overwrites one; active addresses never change.
 	 */
 	public function test_last_name_resend_and_active_rules() {
 		update_option( Sesan_Settings::OPTION, array( 'ask_last_name' => true ) );
@@ -498,7 +547,12 @@ class Sesan_Test_Signup extends WP_UnitTestCase {
 		$this->assertSame( 'resent', Sesan_Signup::process( array( 'email' => $email, 'last_name' => '' ), $this->ip() ) );
 		$this->assertSame( 'Old', Sesan_Subscribers::find_by_email( $email )->last_name );
 		$this->assertSame( 'resent', Sesan_Signup::process( array( 'email' => $email, 'last_name' => 'Newer' ), $this->ip() ) );
-		$this->assertSame( 'Newer', Sesan_Subscribers::find_by_email( $email )->last_name );
+		$this->assertSame( 'Old', Sesan_Subscribers::find_by_email( $email )->last_name );
+
+		$blank = $this->email();
+		Sesan_Subscribers::create( $blank, 'pending', 'Ann' );
+		$this->assertSame( 'resent', Sesan_Signup::process( array( 'email' => $blank, 'last_name' => 'Lee' ), $this->ip() ) );
+		$this->assertSame( 'Lee', Sesan_Subscribers::find_by_email( $blank )->last_name );
 
 		$active = $this->email();
 		Sesan_Subscribers::create( $active, 'active', '', 'Orig' );
@@ -507,12 +561,12 @@ class Sesan_Test_Signup extends WP_UnitTestCase {
 	}
 
 	/**
-	 * A first-name-only pending resend keeps the stored last name.
+	 * A pending resend fills an empty first name without touching a stored last name.
 	 */
 	public function test_first_name_only_resend_keeps_last_name() {
 		update_option( Sesan_Settings::OPTION, array( 'ask_last_name' => true ) );
 		$email = $this->email();
-		Sesan_Subscribers::create( $email, 'pending', 'Old', 'Keep' );
+		Sesan_Subscribers::create( $email, 'pending', '', 'Keep' );
 		$this->assertSame( 'resent', Sesan_Signup::process( array( 'email' => $email, 'first_name' => 'New', 'last_name' => '' ), $this->ip() ) );
 		$row = Sesan_Subscribers::find_by_email( $email );
 		$this->assertSame( 'New', $row->first_name );

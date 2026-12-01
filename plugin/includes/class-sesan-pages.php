@@ -66,6 +66,10 @@ class Sesan_Pages {
 		if ( ! headers_sent() ) {
 			nocache_headers();
 			header( 'X-Robots-Tag: noindex' );
+			// The URL carries a signature: don't leak it, and don't allow framing.
+			header( 'Referrer-Policy: no-referrer' );
+			header( 'X-Content-Type-Options: nosniff' );
+			header( 'X-Frame-Options: DENY' );
 			status_header( $status );
 		}
 		include SESAN_DIR . 'templates/page.php';

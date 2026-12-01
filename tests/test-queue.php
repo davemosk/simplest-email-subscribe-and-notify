@@ -268,6 +268,21 @@ class Sesan_Test_Queue extends WP_UnitTestCase {
 		$this->assertSame( 0, Sesan_Queue::status_for_post( $this->post_id )['total'] );
 	}
 
+	public function test_password_added_after_queueing_cancels_remaining() {
+		$this->sub();
+		$this->sub();
+		Sesan_Queue::enqueue_post( $this->post_id );
+		wp_update_post(
+			array(
+				'ID'            => $this->post_id,
+				'post_password' => 'secret',
+			)
+		);
+		Sesan_Queue::process_batch();
+		$this->assertSame( 0, $this->sent_count() );
+		$this->assertSame( 0, Sesan_Queue::status_for_post( $this->post_id )['total'] );
+	}
+
 	public function test_unsubscribed_mid_send_row_dropped() {
 		$a = $this->sub();
 		$b = $this->sub();

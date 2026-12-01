@@ -20,7 +20,7 @@ Site owners need to move existing subscriber lists from other plugins (Icegram E
 - **Name cleaning:** names go through `sanitize_text_field`, have runs of whitespace collapsed, are trimmed, and are capped at 100 characters. An empty name is stored as `''`.
 - **Signup form:** one optional "First name" field above the email field. The setting `ask_first_name` (default on) hides it. Last name is not asked for.
   - New signup: the name is stored.
-  - Pending address that signs up again with a name: the name is updated.
+  - Pending address that signs up again with a name: an empty name is filled in; a stored name is never overwritten (anyone can resubmit an address). Once confirmed, the subscriber can change it on the manage page. (Changed in 0.10.2 after the security review.)
   - Active address: nothing changes. This prevents third parties overwriting names, and the response stays identical (no enumeration).
 - **Greeting setting `greeting`:** default `__( 'Hi {first_name},' )`.
   - It is shown as its own line at the top of notification and confirmation emails, in both HTML and text parts.

@@ -250,6 +250,24 @@ class Sesan_Guard {
 	}
 
 	/**
+	 * The rate-limit key for an IP. An IPv6 client usually controls a whole
+	 * /64 and can pick a new address per request, so IPv6 is keyed by its /64.
+	 *
+	 * @param string $ip IP address.
+	 * @return string
+	 */
+	public static function rate_key( string $ip ): string {
+		if ( false === filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6 ) ) {
+			return $ip;
+		}
+		$bin = (string) inet_pton( $ip );
+		if ( str_starts_with( $bin, str_repeat( "\0", 10 ) . "\xff\xff" ) ) {
+			return (string) inet_ntop( substr( $bin, 12 ) ); // IPv4-mapped.
+		}
+		return inet_ntop( substr( $bin, 0, 8 ) . str_repeat( "\0", 8 ) ) . '/64';
+	}
+
+	/**
 	 * Count a hit in a fixed window; false once the limit is exceeded.
 	 *
 	 * @param string $bucket Bucket name.

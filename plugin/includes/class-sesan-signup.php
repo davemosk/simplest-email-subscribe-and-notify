@@ -197,17 +197,21 @@ class Sesan_Signup {
 		if ( '' !== $get( 'website' ) || false === Sesan_Guard::check_time_token( $get( 'sesan_t' ) ) ) {
 			return 'blocked';
 		}
+		// Count the attempt before Turnstile, so one IP can't make unlimited
+		// (slow, outbound) verification calls by sending junk responses.
+		if ( ! Sesan_Guard::allow( 'signup', Sesan_Guard::rate_key( $ip ), 5, HOUR_IN_SECONDS ) ) {
+			return 'limited';
+		}
 		if ( Sesan_Guard::turnstile_enabled() && ! Sesan_Guard::verify_turnstile( $get( 'cf-turnstile-response' ), $ip ) ) {
 			return 'blocked';
-		}
-		if ( ! Sesan_Guard::allow( 'signup', $ip, 5, HOUR_IN_SECONDS ) ) {
-			return 'limited';
 		}
 
 		$first    = Sesan_Settings::get( 'ask_first_name' ) ? Sesan_Subscribers::normalize_name( $get( 'first_name' ) ) : '';
 		$last     = Sesan_Settings::get( 'ask_last_name' ) ? Sesan_Subscribers::normalize_name( $get( 'last_name' ) ) : '';
 		$existing = Sesan_Subscribers::find_by_email( $email );
 		if ( null === $existing ) {
+			// The first confirmation counts toward the address's daily limit too.
+			Sesan_Guard::allow( 'confirm', $email, 3, DAY_IN_SECONDS );
 			$sub = Sesan_Subscribers::create( $email, 'pending', $first, $last );
 			if ( null === $sub ) {
 				return 'noop';
@@ -219,8 +223,13 @@ class Sesan_Signup {
 			if ( ! Sesan_Guard::allow( 'confirm', $email, 3, DAY_IN_SECONDS ) ) {
 				return 'capped';
 			}
-			if ( '' !== $first || '' !== $last ) {
-				Sesan_Subscribers::set_names( (int) $existing->id, '' !== $first ? $first : null, '' !== $last ? $last : null );
+			// Anyone can resubmit an address, so only fill in names that are
+			// still empty; never overwrite what's stored. Once confirmed, the
+			// subscriber can change their names on the manage page.
+			$fill_first = '' !== $first && '' === (string) $existing->first_name;
+			$fill_last  = '' !== $last && '' === (string) $existing->last_name;
+			if ( $fill_first || $fill_last ) {
+				Sesan_Subscribers::set_names( (int) $existing->id, $fill_first ? $first : null, $fill_last ? $last : null );
 			}
 			Sesan_Mailer::schedule_confirmation( $existing );
 			return 'resent';

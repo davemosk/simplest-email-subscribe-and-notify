@@ -150,6 +150,20 @@ class Sesan_Test_Trigger extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The skip flag's auth check is per post, not just "can edit some posts".
+	 */
+	public function test_skip_meta_auth_is_per_post() {
+		$author = self::factory()->user->create( array( 'role' => 'author' ) );
+		$own    = self::factory()->post->create( array( 'post_author' => $author ) );
+		$other  = self::factory()->post->create( array( 'post_author' => self::factory()->user->create( array( 'role' => 'editor' ) ) ) );
+		$auth   = get_registered_meta_keys( 'post', 'post' )['_sesan_skip']['auth_callback'];
+		wp_set_current_user( $author );
+		$this->assertTrue( (bool) $auth( false, '_sesan_skip', $own, $author, 'edit_post_meta', array() ) );
+		$this->assertFalse( (bool) $auth( false, '_sesan_skip', $other, $author, 'edit_post_meta', array() ) );
+		$this->assertTrue( user_can( $author, 'edit_post_meta', $own, '_sesan_skip' ) );
+	}
+
+	/**
 	 * Password-protected posts are skipped.
 	 */
 	public function test_password_post_skipped() {

@@ -4,7 +4,7 @@ Tags: subscribe, email, notification, newsletter, new post
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 0.10.1
+Stable tag: 0.10.2
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -24,7 +24,7 @@ It is deliberately small. There are no campaigns, segments, automations, analyti
 * A visible Unsubscribe and Manage link in every notification email. They cannot be edited away.
 * Notifications go out once per post, in batches, through a queue processed by WP-Cron. Publishing never waits on mail. Each run sends one batch (default 20 emails) and runs come about a minute apart, so sending is gently paced; lower "Emails per batch" for a slower trickle.
 * Per-post "Don't notify subscribers" checkbox, with sent / failed counts and a "Retry failed" button after publishing.
-* Spam protection that is always on: honeypot, minimum time on form, and a per-IP rate limit. Optional Cloudflare Turnstile.
+* Spam protection that is always on: honeypot, minimum time on form, and a per-IP rate limit. Optional Cloudflare Turnstile, recommended if bots are signing up addresses.
 * The signup response is identical whether or not an address is already subscribed, so addresses cannot be enumerated.
 * Optional first and last name on the signup form (last name is off by default), and a configurable greeting at the top of each email (for example `Kia ora {first_name}`).
 * A subscribers screen to search, add and delete subscribers, with CSV import and export.
@@ -119,6 +119,9 @@ Yes. Under Settings > Subscribe and Notify, edit "Greeting". The default is `Hi 
 Only if you enable Cloudflare Turnstile. See "External service" above.
 
 == Changelog ==
+
+= 0.10.2 =
+* Security: hardening from a security review. Failed Turnstile checks now count toward the per-IP signup limit, so they can't be used to make unlimited verification requests. IPv6 visitors are rate-limited per /64 network rather than per address. If a post is made password-protected while its notification is still sending, the remaining emails are cancelled. Resubmitting a pending address no longer overwrites a name already given (empty names are still filled in). The first confirmation email now counts toward the limit of three per address per day. Subscriber link pages send no-referrer, no-framing and nosniff headers. A privacy erasure also removes queued new/unsubscribed alerts about that address. The editor's "don't send" flag now checks permission for the specific post.
 
 = 0.10.1 =
 * Fix: the Subscribe button text was small. The button now uses your theme's button style where the theme has one (block themes), and otherwise at least matches the surrounding text size.

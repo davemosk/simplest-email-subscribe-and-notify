@@ -51,8 +51,8 @@ class Sesan_Trigger {
 				'type'          => 'boolean',
 				'single'        => true,
 				'show_in_rest'  => true,
-				'auth_callback' => static function () {
-					return current_user_can( 'edit_posts' );
+				'auth_callback' => static function ( $allowed, $meta_key, $object_id ) {
+					return current_user_can( 'edit_post', (int) $object_id );
 				},
 			)
 		);
