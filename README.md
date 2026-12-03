@@ -138,6 +138,10 @@ npx wp-env run cli rm wp-content/uploads/sesan-mail.log
 
 Confirmation emails and alerts are sent by WP-Cron, so they arrive in the log after the next cron run (any page load, or `npx wp-env run cli wp cron event run --due-now`).
 
+### Icon
+
+The plugin icon is in `logos/export/`: `logo.svg` plus PNGs from 16 to 2048px. `logos/export/wordpress-org/` holds `icon.svg`, `icon-128x128.png` and `icon-256x256.png` for the wordpress.org SVN `assets/` folder; they are not part of `plugin/`.
+
 To regenerate the translation template:
 
 ```

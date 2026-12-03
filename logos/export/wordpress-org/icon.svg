@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="68 64 394 394">
+  <defs>
+    <mask id="bell-cutout" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+      <rect width="512" height="512" fill="#ffffff"/>
+      <g fill="#000000" stroke="#000000" stroke-width="24" stroke-linejoin="round">
+        <path d="M368 110 c-40 0 -66 30 -66 68 v36 l-24 30 h180 l-24 -30 v-36 c0 -38 -26 -68 -66 -68z"/>
+        <circle cx="368" cy="266" r="22"/>
+      </g>
+    </mask>
+  </defs>
+  <g id="envelope" mask="url(#bell-cutout)" fill="none" stroke="#000000" stroke-width="32" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="88" y="216" width="280" height="200" rx="24"/>
+    <path d="M100 236 L228 326 L356 236"/>
+  </g>
+  <g id="bell" fill="#f59e0b">
+    <circle cx="368" cy="104" r="14"/>
+    <path d="M368 110 c-40 0 -66 30 -66 68 v36 l-24 30 h180 l-24 -30 v-36 c0 -38 -26 -68 -66 -68z"/>
+    <circle cx="368" cy="266" r="22"/>
+  </g>
+</svg>
