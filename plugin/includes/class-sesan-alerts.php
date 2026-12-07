@@ -152,19 +152,27 @@ class Sesan_Alerts {
 		)['total'];
 
 		if ( 'subscribed' === $type ) {
-			/* translators: %s: subscriber email address. */
-			$subject = sprintf( __( 'New subscriber: %s', 'simplest-email-subscribe-and-notify' ), $email );
+			/* translators: 1: site name, 2: subscriber email address. */
+			$subject = sprintf( __( '[%1$s] New subscriber: %2$s', 'simplest-email-subscribe-and-notify' ), $site, $email );
 			/* translators: 1: subscriber name and/or email, 2: site name. */
 			$line = sprintf( __( '%1$s subscribed to %2$s.', 'simplest-email-subscribe-and-notify' ), $who, $site );
 		} else {
-			/* translators: %s: subscriber email address. */
-			$subject = sprintf( __( 'Unsubscribed: %s', 'simplest-email-subscribe-and-notify' ), $email );
+			/* translators: 1: site name, 2: subscriber email address. */
+			$subject = sprintf( __( '[%1$s] Unsubscribed: %2$s', 'simplest-email-subscribe-and-notify' ), $site, $email );
 			/* translators: 1: subscriber name and/or email, 2: site name. */
 			$line = sprintf( __( '%1$s unsubscribed from %2$s.', 'simplest-email-subscribe-and-notify' ), $who, $site );
 		}
 		/* translators: %d: number of active subscribers. */
 		$total = sprintf( _n( 'You now have %d subscriber.', 'You now have %d subscribers.', $count, 'simplest-email-subscribe-and-notify' ), $count );
 
-		Sesan_Mailer::send_admin( $to, $subject, array( $line, $total ) );
+		Sesan_Mailer::send_admin(
+			$to,
+			$subject,
+			array( $line, $total ),
+			array(
+				'label' => __( 'Manage subscribers:', 'simplest-email-subscribe-and-notify' ),
+				'url'   => admin_url( 'admin.php?page=' . Sesan_Admin_Subscribers::SLUG ),
+			)
+		);
 	}
 }

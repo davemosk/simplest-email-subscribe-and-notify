@@ -4,7 +4,7 @@ Tags: subscribe, email, notification, newsletter, new post
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 0.10.3
+Stable tag: 0.11.0
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -69,7 +69,7 @@ For reliable timing, disable WP-Cron's page-load trigger (`define( 'DISABLE_WP_C
 
 = Can I get an email when someone subscribes or unsubscribes? =
 
-Yes, and it's on by default. Under Settings > Subscribe and Notify > Sender, "Subscriber alerts" sends you an email when someone confirms a subscription or unsubscribes, with their name, address and your new subscriber count. Alerts go to the address you enter there, or if it's empty your Reply-To, else your From email, else the site's administration email. Your own imports, additions and deletions don't send alerts. Untick the box to stop them.
+Yes, and it's on by default. Under Settings > Subscribe and Notify > Sender, "Subscriber alerts" sends you an email when someone confirms a subscription or unsubscribes, with their name, address, your new subscriber count and a link to the Subscribers screen. The subject starts with your site name, so alerts from several sites are easy to tell apart. Alerts go to the address you enter there, or if it's empty your Reply-To, else your From email, else the site's administration email. Your own imports, additions and deletions don't send alerts. Untick the box to stop them.
 
 = Can I change who the emails come from? =
 
@@ -121,6 +121,9 @@ Yes. Under Settings > Subscribe and Notify, edit "Greeting". The default is `Hi 
 Only if you enable Cloudflare Turnstile. See "External service" above.
 
 == Changelog ==
+
+= 0.11.0 =
+* Change: subscriber alert subjects now start with the site name in brackets, e.g. "[My Site] New subscriber: someone@example.com", and alerts end with a link to the Subscribers screen.
 
 = 0.10.3 =
 * Fix: with a page cache (Hummingbird, WP Rocket, LiteSpeed and others), turning Turnstile on left visitors seeing the old cached form without the Turnstile widget. Their first signup failed silently, though the form said "Check your inbox". Changing Turnstile keys or the name-field settings now clears the page cache of the common cache plugins.

@@ -132,16 +132,19 @@ class Sesan_Test_Alerts extends WP_UnitTestCase {
 		Sesan_Alerts::handle( 'subscribed', 'aroha@example.com', 'Aroha <b>', 'Te Whare' );
 		$mail = tests_retrieve_phpmailer_instance();
 		$this->assertSame( 'me@example.org', $mail->get_sent()->to[0][0] );
-		$this->assertSame( 'New subscriber: aroha@example.com', $mail->get_sent()->subject );
+		$this->assertSame( '[Reshape] New subscriber: aroha@example.com', $mail->get_sent()->subject );
 		$this->assertStringContainsString( 'Aroha <b> Te Whare (aroha@example.com) subscribed to Reshape.', $mail->AltBody );
 		$this->assertStringContainsString( 'You now have 2 subscribers.', $mail->AltBody );
 		$this->assertStringContainsString( 'Aroha &lt;b&gt; Te Whare', $mail->Body );
 		$this->assertStringNotContainsString( 'Aroha <b>', $mail->Body );
+		$admin = admin_url( 'admin.php?page=sesan-subscribers' );
+		$this->assertStringEndsWith( 'Manage subscribers: ' . $admin, trim( $mail->AltBody ) );
+		$this->assertStringContainsString( '<a href="' . esc_url( $admin ) . '">' . esc_html( $admin ) . '</a>', $mail->Body );
 
 		reset_phpmailer_instance();
 		Sesan_Alerts::handle( 'unsubscribed', 'gone@example.com', '', '' );
 		$mail = tests_retrieve_phpmailer_instance();
-		$this->assertSame( 'Unsubscribed: gone@example.com', $mail->get_sent()->subject );
+		$this->assertSame( '[Reshape] Unsubscribed: gone@example.com', $mail->get_sent()->subject );
 		$this->assertStringContainsString( 'gone@example.com unsubscribed from Reshape.', $mail->AltBody );
 		$this->assertStringNotContainsString( 'List-Unsubscribe', $mail->get_sent()->header, 'Admin alerts have no unsubscribe header.' );
 	}
@@ -207,7 +210,7 @@ class Sesan_Test_Alerts extends WP_UnitTestCase {
 		Sesan_Plugin::boot();
 		$this->settings( array( 'alert_email' => 'me@example.org' ) );
 		do_action( 'sesan_send_alert', 'subscribed', 'hook@example.com', '', '' );
-		$this->assertSame( 'New subscriber: hook@example.com', tests_retrieve_phpmailer_instance()->get_sent()->subject );
+		$this->assertStringEndsWith( '] New subscriber: hook@example.com', tests_retrieve_phpmailer_instance()->get_sent()->subject );
 	}
 
 	public function test_racing_confirms_alert_once() {
@@ -227,4 +230,12 @@ class Sesan_Test_Alerts extends WP_UnitTestCase {
 		remove_action( 'sesan_subscriber_confirmed', $count );
 		$this->assertSame( 0, $fired, 'The second, racing confirm must not fire again.' );
 	}
+
+	public function test_alert_subject_decodes_site_name_entities() {
+		update_option( 'blogname', 'Tom & Jerry\'s' );
+		$this->settings( array( 'alert_email' => 'me@example.org' ) );
+		Sesan_Alerts::handle( 'subscribed', 'a@example.com', '', '' );
+		$this->assertSame( "[Tom & Jerry's] New subscriber: a@example.com", tests_retrieve_phpmailer_instance()->get_sent()->subject );
+	}
 }
+

@@ -693,13 +693,20 @@ class Sesan_Mailer {
 	 * @param string   $to      Recipient.
 	 * @param string   $subject Subject (plain text; newlines removed).
 	 * @param string[] $lines   Paragraphs (plain text; escaped for HTML here).
+	 * @param array    $link    Optional last paragraph: 'label' text followed by 'url', linked.
 	 * @return bool
 	 */
-	public static function send_admin( string $to, string $subject, array $lines ): bool {
+	public static function send_admin( string $to, string $subject, array $lines, array $link = array() ): bool {
 		$lines = array_map( 'strval', $lines );
 		$html  = '<!doctype html><html><body style="font-family:sans-serif;font-size:15px;line-height:1.5;color:#222;">';
 		foreach ( $lines as $line ) {
 			$html .= '<p>' . esc_html( $line ) . '</p>';
+		}
+		if ( ! empty( $link['url'] ) ) {
+			$label   = (string) ( $link['label'] ?? '' );
+			$url     = (string) $link['url'];
+			$html   .= '<p>' . esc_html( $label ) . ' <a href="' . esc_url( $url ) . '">' . esc_html( $url ) . '</a></p>';
+			$lines[] = trim( $label . ' ' . $url );
 		}
 		$html .= '</body></html>';
 		return true === self::deliver(
