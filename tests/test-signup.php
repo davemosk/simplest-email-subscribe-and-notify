@@ -243,7 +243,7 @@ class Sesan_Test_Signup extends WP_UnitTestCase {
 		$ip     = $this->ip();
 		$fields = array( 'cf-turnstile-response' => 'junk' );
 		for ( $i = 0; $i < 5; $i++ ) {
-			$this->assertSame( 'blocked', Sesan_Signup::process( $fields + array( 'email' => $this->email() ), $ip ) );
+			$this->assertSame( 'unverified', Sesan_Signup::process( $fields + array( 'email' => $this->email() ), $ip ) );
 		}
 		$this->assertSame( 'limited', Sesan_Signup::process( $fields + array( 'email' => $this->email() ), $ip ) );
 		$this->assertSame( 5, $calls );
@@ -308,7 +308,7 @@ class Sesan_Test_Signup extends WP_UnitTestCase {
 			}
 		);
 		$email = $this->email();
-		$this->assertSame( 'blocked', Sesan_Signup::process( array( 'email' => $email, 'cf-turnstile-response' => 'x' ), $this->ip() ) );
+		$this->assertSame( 'unverified', Sesan_Signup::process( array( 'email' => $email, 'cf-turnstile-response' => 'x' ), $this->ip() ) );
 		$this->assertNull( Sesan_Subscribers::find_by_email( $email ) );
 		$success = true;
 		$this->assertSame( 'created', Sesan_Signup::process( array( 'email' => $email, 'cf-turnstile-response' => 'x' ), $this->ip() ) );
@@ -580,4 +580,94 @@ class Sesan_Test_Signup extends WP_UnitTestCase {
 		$css = implode( '', (array) wp_styles()->get_data( 'sesan-signup', 'after' ) );
 		$this->assertStringContainsString( ':where(.sesan-subscribe) button{font:inherit}', $css, 'Zero-specificity fallback; theme button styles win.' );
 	}
+
+	/**
+	 * Turn Turnstile on with a stubbed siteverify answer.
+	 *
+	 * @param bool $success What siteverify returns.
+	 */
+	private function turnstile_on( bool $success ): void {
+		update_option(
+			Sesan_Settings::OPTION,
+			array(
+				'turnstile_site_key'   => 'site',
+				'turnstile_secret_key' => 'secret',
+			)
+		);
+		add_filter(
+			'pre_http_request',
+			static function () use ( $success ) {
+				return array(
+					'response' => array( 'code' => 200, 'message' => 'OK' ),
+					'body'     => wp_json_encode( array( 'success' => $success ) ),
+					'headers'  => array(),
+					'cookies'  => array(),
+				);
+			}
+		);
+	}
+
+	/**
+	 * A missing or failed Turnstile check is reported to the visitor instead
+	 * of pretending a confirmation email was sent.
+	 */
+	public function test_turnstile_failure_redirects_with_verify_flag() {
+		$this->turnstile_on( false );
+		$back  = home_url( '/blog/' );
+		$email = $this->email();
+		$this->assertSame( home_url( '/blog/?sesan_subscribed=verify' ), $this->post( array( 'email' => $email, 'redirect_to' => $back ) ) );
+		$this->assertSame( home_url( '/blog/?sesan_subscribed=verify' ), $this->post( array( 'email' => $email, 'redirect_to' => $back, 'cf-turnstile-response' => 'x' ) ) );
+		$this->assertNull( Sesan_Subscribers::find_by_email( $email ) );
+	}
+
+	/**
+	 * The verify message is the same for every address, so it reveals nothing
+	 * about who is subscribed: an active address gets it too.
+	 */
+	public function test_turnstile_failure_same_for_active_address() {
+		$email = $this->email();
+		$this->assertSame( 'created', Sesan_Signup::process( array( 'email' => $email ), $this->ip() ) );
+		Sesan_Subscribers::activate( Sesan_Subscribers::find_by_email( $email )->id );
+		$this->turnstile_on( false );
+		$this->assertSame( 'unverified', Sesan_Signup::process( array( 'email' => $email ), $this->ip() ) );
+		$this->assertSame( 'unverified', Sesan_Signup::process( array( 'email' => $this->email() ), $this->ip() ) );
+	}
+
+	/**
+	 * Honeypot and timing failures stay silent, even with Turnstile on.
+	 */
+	public function test_honeypot_still_silent_with_turnstile() {
+		$this->turnstile_on( false );
+		$loc = $this->post( array( 'email' => $this->email(), 'website' => 'spam', 'redirect_to' => home_url( '/' ) ) );
+		$this->assertSame( home_url( '/?sesan_subscribed=1' ), $loc );
+	}
+
+	/**
+	 * The form shows a verification message for the verify flag.
+	 */
+	public function test_form_shows_verify_message() {
+		$_GET['sesan_subscribed'] = 'verify';
+		$html                     = Sesan_Signup::render_form();
+		unset( $_GET['sesan_subscribed'] );
+		$this->assertStringContainsString( 'Please complete the verification check and try again.', $html );
+		$this->assertStringNotContainsString( 'Check your inbox', $html );
+	}
+
+	/**
+	 * With Turnstile on, the button starts disabled and the widget calls back
+	 * into signup.js; without it, the button is enabled.
+	 */
+	public function test_turnstile_widget_callbacks_and_disabled_button() {
+		$html = Sesan_Signup::render_form();
+		$this->assertStringNotContainsString( 'disabled', $html );
+		$this->assertStringNotContainsString( 'cf-turnstile', $html );
+
+		$this->turnstile_on( true );
+		$html = Sesan_Signup::render_form();
+		$this->assertStringContainsString( 'data-callback="sesanTurnstileDone"', $html );
+		$this->assertStringContainsString( 'data-expired-callback="sesanTurnstileDone"', $html );
+		$this->assertStringContainsString( 'data-error-callback="sesanTurnstileDone"', $html );
+		$this->assertStringContainsString( '<button type="submit" class="wp-element-button" disabled>Subscribe</button>', $html );
+	}
 }
+

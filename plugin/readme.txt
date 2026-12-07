@@ -4,7 +4,7 @@ Tags: subscribe, email, notification, newsletter, new post
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 0.10.2
+Stable tag: 0.10.3
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -46,6 +46,8 @@ Confirmation emails are not sent during the request that triggers them, so respo
 **External service: Cloudflare Turnstile (optional)**
 
 Turnstile is off by default. If you enter both a site key and a secret key in Settings, the subscribe form loads the Turnstile script from `https://challenges.cloudflare.com/turnstile/v0/api.js`, and on submission the server sends the Turnstile response token and the visitor's IP address to `https://challenges.cloudflare.com/turnstile/v0/siteverify` to verify it. Nothing is sent to Cloudflare if the keys are not set.
+
+If your site uses a page cache, clear it after turning Turnstile on or off, so visitors get the form with (or without) the widget. The plugin does this automatically for Hummingbird, WP Rocket, LiteSpeed Cache, W3 Total Cache, WP Super Cache, Cache Enabler, Breeze and SiteGround Optimizer.
 
 * [Cloudflare website terms](https://www.cloudflare.com/website-terms/)
 * [Cloudflare privacy policy](https://www.cloudflare.com/privacypolicy/)
@@ -119,6 +121,10 @@ Yes. Under Settings > Subscribe and Notify, edit "Greeting". The default is `Hi 
 Only if you enable Cloudflare Turnstile. See "External service" above.
 
 == Changelog ==
+
+= 0.10.3 =
+* Fix: with a page cache (Hummingbird, WP Rocket, LiteSpeed and others), turning Turnstile on left visitors seeing the old cached form without the Turnstile widget. Their first signup failed silently, though the form said "Check your inbox". Changing Turnstile keys or the name-field settings now clears the page cache of the common cache plugins.
+* Fix: with Turnstile on, Subscribe stays disabled until the Turnstile check is complete, and a failed check now says "Please complete the verification check and try again" instead of claiming an email was sent. The message is the same whatever address is entered.
 
 = 0.10.2 =
 * Security: hardening from a security review. Failed Turnstile checks now count toward the per-IP signup limit, so they can't be used to make unlimited verification requests. IPv6 visitors are rate-limited per /64 network rather than per address. If a post is made password-protected while its notification is still sending, the remaining emails are cancelled. Resubmitting a pending address no longer overwrites a name already given (empty names are still filled in). The first confirmation email now counts toward the limit of three per address per day. Subscriber link pages send no-referrer, no-framing and nosniff headers. A privacy erasure also removes queued new/unsubscribed alerts about that address. The editor's "don't send" flag now checks permission for the specific post.

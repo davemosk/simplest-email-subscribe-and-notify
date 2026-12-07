@@ -52,6 +52,84 @@ class Sesan_Settings {
 	}
 
 	/**
+	 * Settings that change the signup form's HTML. Cached pages must be
+	 * cleared when they change, or visitors get the old form: with Turnstile
+	 * newly on, that form has no widget and every signup fails.
+	 */
+	const FORM_KEYS = array( 'turnstile_site_key', 'turnstile_secret_key', 'ask_first_name', 'ask_last_name' );
+
+	/**
+	 * Register hooks.
+	 *
+	 * @return void
+	 */
+	public static function register(): void {
+		add_action( 'add_option_' . self::OPTION, array( __CLASS__, 'on_add' ), 10, 2 );
+		add_action( 'update_option_' . self::OPTION, array( __CLASS__, 'on_update' ), 10, 2 );
+	}
+
+	/**
+	 * Option added.
+	 *
+	 * @param string $option Option name.
+	 * @param mixed  $value  New value.
+	 * @return void
+	 */
+	public static function on_add( $option, $value ): void {
+		self::on_update( array(), $value );
+	}
+
+	/**
+	 * Option updated: clear page caches if the form changed.
+	 *
+	 * @param mixed $old_value Old value.
+	 * @param mixed $new_value New value.
+	 * @return void
+	 */
+	public static function on_update( $old_value, $new_value ): void {
+		$defaults = self::defaults();
+		$old      = is_array( $old_value ) ? $old_value : array();
+		$new      = is_array( $new_value ) ? $new_value : array();
+		foreach ( self::FORM_KEYS as $key ) {
+			$before = array_key_exists( $key, $old ) ? $old[ $key ] : $defaults[ $key ];
+			$after  = array_key_exists( $key, $new ) ? $new[ $key ] : $defaults[ $key ];
+			if ( $before != $after ) { // phpcs:ignore Universal.Operators.StrictComparisons.LooseNotEqual -- Stored booleans may come back as '1' or ''.
+				self::purge_page_caches();
+				return;
+			}
+		}
+	}
+
+	/**
+	 * Ask the common page-cache plugins to clear the site's cached pages.
+	 * Each call does nothing if that plugin isn't active.
+	 *
+	 * @return void
+	 */
+	public static function purge_page_caches(): void {
+		do_action( 'wphb_clear_page_cache' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Hummingbird.
+		do_action( 'litespeed_purge_all' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- LiteSpeed Cache.
+		do_action( 'cache_enabler_clear_complete_cache' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Cache Enabler.
+		do_action( 'breeze_clear_all_cache' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Breeze.
+		if ( function_exists( 'rocket_clean_domain' ) ) {
+			rocket_clean_domain(); // WP Rocket.
+		}
+		if ( function_exists( 'w3tc_flush_all' ) ) {
+			w3tc_flush_all(); // W3 Total Cache.
+		}
+		if ( function_exists( 'wp_cache_clear_cache' ) ) {
+			wp_cache_clear_cache( get_current_blog_id() ); // WP Super Cache.
+		}
+		if ( function_exists( 'sg_cachepress_purge_cache' ) ) {
+			sg_cachepress_purge_cache(); // SiteGround Optimizer.
+		}
+		/**
+		 * Fires when the signup form changes, for other page caches to clear.
+		 */
+		do_action( 'sesan_purge_page_cache' );
+	}
+
+	/**
 	 * Get one setting, falling back to its default.
 	 *
 	 * @param string $key Setting key.

@@ -126,4 +126,60 @@ class Sesan_Test_Settings extends WP_UnitTestCase {
 		$this->assertSame( 'Foo Bar', Sesan_Settings::sanitize( array( 'from_name' => 'Foo < Bar' ) )['from_name'], 'A lone < is removed, not stored as &lt;.' );
 		$this->assertSame( 'Back slash', Sesan_Settings::sanitize( array( 'from_name' => 'Back\\ slash' ) )['from_name'] );
 	}
+
+	/**
+	 * Changing a setting that alters the form's HTML clears page caches;
+	 * other settings don't.
+	 */
+	public function test_form_setting_change_purges_page_caches() {
+		delete_option( Sesan_Settings::OPTION );
+		$purges = 0;
+		$count  = static function () use ( &$purges ) {
+			++$purges;
+		};
+		add_action( 'wphb_clear_page_cache', $count );
+
+		update_option( Sesan_Settings::OPTION, array( 'subject' => 'Hello' ) );
+		$this->assertSame( 0, $purges, 'Adding the option without form settings changes nothing.' );
+
+		update_option( Sesan_Settings::OPTION, array( 'subject' => 'Changed' ) );
+		$this->assertSame( 0, $purges, 'Email-only settings leave the form alone.' );
+
+		update_option(
+			Sesan_Settings::OPTION,
+			array(
+				'subject'              => 'Changed',
+				'turnstile_site_key'   => 'site',
+				'turnstile_secret_key' => 'secret',
+			)
+		);
+		$this->assertSame( 1, $purges, 'Turning Turnstile on purges.' );
+
+		update_option(
+			Sesan_Settings::OPTION,
+			array(
+				'subject'              => 'Changed',
+				'turnstile_site_key'   => 'site',
+				'turnstile_secret_key' => 'secret',
+				'ask_last_name'        => false,
+			)
+		);
+		$this->assertSame( 2, $purges, 'Hiding a form field purges.' );
+
+		delete_option( Sesan_Settings::OPTION );
+		add_option( Sesan_Settings::OPTION, array( 'ask_first_name' => false ) );
+		$this->assertSame( 3, $purges, 'Adding the option with a form change purges.' );
+
+		remove_action( 'wphb_clear_page_cache', $count );
+	}
+
+	/**
+	 * The purge also fires the plugin's own action, for other cache plugins.
+	 */
+	public function test_purge_fires_own_action() {
+		$fired = did_action( 'sesan_purge_page_cache' );
+		Sesan_Settings::purge_page_caches();
+		$this->assertSame( $fired + 1, did_action( 'sesan_purge_page_cache' ) );
+	}
 }
+

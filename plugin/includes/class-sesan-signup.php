@@ -139,6 +139,8 @@ class Sesan_Signup {
 			$message = __( 'Check your inbox to confirm your subscription.', 'simplest-email-subscribe-and-notify' );
 		} elseif ( 'invalid' === $flag ) {
 			$message = __( 'Please enter a valid email address.', 'simplest-email-subscribe-and-notify' );
+		} elseif ( 'verify' === $flag ) {
+			$message = __( 'Please complete the verification check and try again.', 'simplest-email-subscribe-and-notify' );
 		}
 
 		ob_start();
@@ -168,9 +170,9 @@ class Sesan_Signup {
 				<input type="text" id="<?php echo esc_attr( $id ); ?>-website" name="website" value="" tabindex="-1" autocomplete="off" />
 			</div>
 			<?php if ( $turnstile ) : ?>
-				<div class="cf-turnstile" data-sitekey="<?php echo esc_attr( Sesan_Settings::get( 'turnstile_site_key' ) ); ?>"></div>
+				<div class="cf-turnstile" data-sitekey="<?php echo esc_attr( Sesan_Settings::get( 'turnstile_site_key' ) ); ?>" data-callback="sesanTurnstileDone" data-expired-callback="sesanTurnstileDone" data-error-callback="sesanTurnstileDone"></div>
 			<?php endif; ?>
-			<p><button type="submit" class="wp-element-button"><?php esc_html_e( 'Subscribe', 'simplest-email-subscribe-and-notify' ); ?></button></p>
+			<p><button type="submit" class="wp-element-button"<?php echo $turnstile ? ' disabled' : ''; ?>><?php esc_html_e( 'Subscribe', 'simplest-email-subscribe-and-notify' ); ?></button></p>
 			<?php if ( '' !== $message ) : ?>
 				<p class="sesan-message" role="status"><?php echo esc_html( $message ); ?></p>
 			<?php endif; ?>
@@ -184,7 +186,7 @@ class Sesan_Signup {
 	 *
 	 * @param array  $fields Unslashed submitted fields.
 	 * @param string $ip     Client IP.
-	 * @return string invalid|blocked|limited|created|resent|already|noop|capped
+	 * @return string invalid|blocked|limited|unverified|created|resent|already|noop|capped
 	 */
 	public static function process( array $fields, string $ip ): string {
 		$get   = static function ( string $key ) use ( $fields ): string {
@@ -202,8 +204,10 @@ class Sesan_Signup {
 		if ( ! Sesan_Guard::allow( 'signup', Sesan_Guard::rate_key( $ip ), 5, HOUR_IN_SECONDS ) ) {
 			return 'limited';
 		}
+		// Unlike the silent checks above, a failed Turnstile check is reported:
+		// a real visitor can fix it, and the answer doesn't depend on the address.
 		if ( Sesan_Guard::turnstile_enabled() && ! Sesan_Guard::verify_turnstile( $get( 'cf-turnstile-response' ), $ip ) ) {
-			return 'blocked';
+			return 'unverified';
 		}
 
 		$first    = Sesan_Settings::get( 'ask_first_name' ) ? Sesan_Subscribers::normalize_name( $get( 'first_name' ) ) : '';
@@ -256,7 +260,11 @@ class Sesan_Signup {
 		$redirect = isset( $fields['redirect_to'] ) && is_string( $fields['redirect_to'] ) ? $fields['redirect_to'] : '';
 		$redirect = wp_validate_redirect( $redirect, home_url( '/' ) );
 		$redirect = remove_query_arg( 'sesan_subscribed', $redirect );
-		$redirect = add_query_arg( 'sesan_subscribed', 'invalid' === $outcome ? 'invalid' : '1', $redirect );
+		$flags    = array(
+			'invalid'    => 'invalid',
+			'unverified' => 'verify',
+		);
+		$redirect = add_query_arg( 'sesan_subscribed', $flags[ $outcome ] ?? '1', $redirect );
 
 		wp_safe_redirect( $redirect );
 		if ( apply_filters( 'sesan_exit_after_redirect', true ) ) {
