@@ -170,7 +170,7 @@ class Sesan_Signup {
 				<input type="text" id="<?php echo esc_attr( $id ); ?>-website" name="website" value="" tabindex="-1" autocomplete="off" />
 			</div>
 			<?php if ( $turnstile ) : ?>
-				<div class="cf-turnstile" data-sitekey="<?php echo esc_attr( Sesan_Settings::get( 'turnstile_site_key' ) ); ?>" data-callback="sesanTurnstileDone" data-expired-callback="sesanTurnstileDone" data-error-callback="sesanTurnstileDone"></div>
+				<div class="cf-turnstile" data-sitekey="<?php echo esc_attr( Sesan_Settings::get( 'turnstile_site_key' ) ); ?>" data-action="<?php echo esc_attr( Sesan_Guard::TURNSTILE_ACTION ); ?>" data-callback="sesanTurnstileDone" data-expired-callback="sesanTurnstileDone" data-error-callback="sesanTurnstileDone"></div>
 			<?php endif; ?>
 			<p><button type="submit" class="wp-element-button"<?php echo $turnstile ? ' disabled' : ''; ?>><?php esc_html_e( 'Subscribe', 'simplest-email-subscribe-and-notify' ); ?></button></p>
 			<?php if ( '' !== $message ) : ?>

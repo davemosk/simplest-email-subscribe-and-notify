@@ -17,6 +17,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Sesan_Guard {
 
 	/**
+	 * Turnstile action set on the signup widget and required in siteverify's
+	 * answer, so a token from another form using the same site key is refused.
+	 */
+	const TURNSTILE_ACTION = 'sesan-subscribe';
+
+	/**
 	 * Cloudflare's published edge ranges (https://www.cloudflare.com/ips/),
 	 * checked 2026-11-30. Filterable via `sesan_cloudflare_ranges`.
 	 */
@@ -365,6 +371,48 @@ class Sesan_Guard {
 			return false;
 		}
 		$data = json_decode( wp_remote_retrieve_body( $result ), true );
-		return is_array( $data ) && true === ( $data['success'] ?? null );
+		if ( ! is_array( $data ) || true !== ( $data['success'] ?? null ) ) {
+			return false;
+		}
+		// Cloudflare's dummy test secrets answer with a fixed hostname and no
+		// action, so the checks below would make local testing impossible.
+		if ( preg_match( '/^[123]x0{31}AA$/', $secret ) ) {
+			return true;
+		}
+		$host   = self::bare_host( (string) ( $data['hostname'] ?? '' ) );
+		$action = (string) ( $data['action'] ?? '' );
+		return self::TURNSTILE_ACTION === $action && '' !== $host && in_array( $host, self::turnstile_hostnames(), true );
+	}
+
+	/**
+	 * Hostnames the signup form is served from: the site and WordPress
+	 * addresses, compared without case or a leading "www.".
+	 *
+	 * @return string[]
+	 */
+	private static function turnstile_hostnames(): array {
+		$hosts = array(
+			(string) wp_parse_url( home_url(), PHP_URL_HOST ),
+			(string) wp_parse_url( site_url(), PHP_URL_HOST ),
+		);
+		/**
+		 * Filters the hostnames a Turnstile token may come from. Add one if
+		 * the form is served on a domain other than the site's own.
+		 *
+		 * @param string[] $hosts Hostnames.
+		 */
+		$hosts = (array) apply_filters( 'sesan_turnstile_hostnames', $hosts );
+		return array_values( array_filter( array_map( array( __CLASS__, 'bare_host' ), array_map( 'strval', $hosts ) ) ) );
+	}
+
+	/**
+	 * Lowercase a hostname and drop a leading "www.".
+	 *
+	 * @param string $host Hostname.
+	 * @return string
+	 */
+	private static function bare_host( string $host ): string {
+		$host = strtolower( trim( $host ) );
+		return 0 === strpos( $host, 'www.' ) ? substr( $host, 4 ) : $host;
 	}
 }

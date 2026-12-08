@@ -352,12 +352,13 @@ class Sesan_Test_Guard extends WP_UnitTestCase {
 			10,
 			2
 		);
+		$resp = $this->siteverify_ok();
 		$this->assertTrue( Sesan_Guard::verify_turnstile( 'tok', '1.2.3.4' ) );
 		$this->assertSame( 'sekrit', $body['secret'] );
 		$this->assertSame( 'tok', $body['response'] );
 		$resp = '{"success":false}';
 		$this->assertFalse( Sesan_Guard::verify_turnstile( 'tok', '1.2.3.4' ) );
-		$resp = '{"success":true}';
+		$resp = $this->siteverify_ok();
 		$this->assertTrue( Sesan_Guard::verify_turnstile( 'tok', '' ) );
 		$this->assertArrayNotHasKey( 'remoteip', $body );
 	}
@@ -393,4 +394,91 @@ class Sesan_Test_Guard extends WP_UnitTestCase {
 		);
 		$this->assertFalse( Sesan_Guard::verify_turnstile( 'tok', '1.2.3.4' ) );
 	}
+
+	/**
+	 * A successful siteverify answer for this site's form.
+	 *
+	 * @param array $over Fields to change.
+	 * @return string JSON.
+	 */
+	private function siteverify_ok( array $over = array() ): string {
+		return (string) wp_json_encode(
+			array_merge(
+				array(
+					'success'  => true,
+					'hostname' => wp_parse_url( home_url(), PHP_URL_HOST ),
+					'action'   => Sesan_Guard::TURNSTILE_ACTION,
+				),
+				$over
+			)
+		);
+	}
+
+	/**
+	 * Stub siteverify with a changeable answer.
+	 *
+	 * @param string $resp Answer, by reference.
+	 */
+	private function stub_siteverify( string &$resp ): void {
+		add_filter(
+			'pre_http_request',
+			static function () use ( &$resp ) {
+				return array(
+					'response' => array( 'code' => 200, 'message' => 'OK' ),
+					'body'     => $resp,
+					'headers'  => array(),
+					'cookies'  => array(),
+				);
+			}
+		);
+	}
+
+	public function test_turnstile_checks_hostname() {
+		update_option( Sesan_Settings::OPTION, array( 'turnstile_secret_key' => 'sekrit' ) );
+		$host = (string) wp_parse_url( home_url(), PHP_URL_HOST );
+		$resp = '';
+		$this->stub_siteverify( $resp );
+
+		$resp = $this->siteverify_ok( array( 'hostname' => 'evil.example.net' ) );
+		$this->assertFalse( Sesan_Guard::verify_turnstile( 'tok', '' ), 'A token solved on another site is refused.' );
+		$resp = $this->siteverify_ok( array( 'hostname' => '' ) );
+		$this->assertFalse( Sesan_Guard::verify_turnstile( 'tok', '' ) );
+		$resp = '{"success":true,"action":"sesan-subscribe"}';
+		$this->assertFalse( Sesan_Guard::verify_turnstile( 'tok', '' ), 'Missing hostname is refused.' );
+
+		$resp = $this->siteverify_ok( array( 'hostname' => strtoupper( $host ) ) );
+		$this->assertTrue( Sesan_Guard::verify_turnstile( 'tok', '' ), 'Case is ignored.' );
+		$resp = $this->siteverify_ok( array( 'hostname' => 'www.' . $host ) );
+		$this->assertTrue( Sesan_Guard::verify_turnstile( 'tok', '' ), 'www. and bare domain are the same site.' );
+
+		$resp = $this->siteverify_ok( array( 'hostname' => 'alias.example.net' ) );
+		$extra = static function ( array $hosts ): array {
+			$hosts[] = 'alias.example.net';
+			return $hosts;
+		};
+		add_filter( 'sesan_turnstile_hostnames', $extra );
+		$this->assertTrue( Sesan_Guard::verify_turnstile( 'tok', '' ), 'The filter can add hostnames.' );
+		remove_filter( 'sesan_turnstile_hostnames', $extra );
+	}
+
+	public function test_turnstile_checks_action() {
+		update_option( Sesan_Settings::OPTION, array( 'turnstile_secret_key' => 'sekrit' ) );
+		$resp = '';
+		$this->stub_siteverify( $resp );
+
+		$resp = $this->siteverify_ok( array( 'action' => 'login' ) );
+		$this->assertFalse( Sesan_Guard::verify_turnstile( 'tok', '' ), "Another form's token is refused." );
+		$resp = $this->siteverify_ok( array( 'action' => '' ) );
+		$this->assertFalse( Sesan_Guard::verify_turnstile( 'tok', '' ) );
+	}
+
+	public function test_turnstile_dummy_test_secret_skips_hostname_and_action() {
+		update_option( Sesan_Settings::OPTION, array( 'turnstile_secret_key' => '1x0000000000000000000000000000000AA' ) );
+		$resp = '{"success":true,"hostname":"example.com","action":""}';
+		$this->stub_siteverify( $resp );
+		$this->assertTrue( Sesan_Guard::verify_turnstile( 'tok', '' ), "Cloudflare's always-pass test secret works for local testing." );
+		$resp = '{"success":false}';
+		$this->assertFalse( Sesan_Guard::verify_turnstile( 'tok', '' ) );
+	}
 }
+

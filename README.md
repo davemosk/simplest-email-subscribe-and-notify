@@ -39,6 +39,7 @@ If an already-subscribed address signs up again, the form gives the same answer 
 - `sesan_use_sendmail` (bool, default `true`): return `false` to leave PHP `mail()` alone instead of switching the plugin's own emails to `sendmail_path`.
 - `sesan_sendmail_path` (string): the sendmail command to use. Defaults to `sendmail_path` when it is set, `popen()` is available, the binary is inside `open_basedir` (if set) and executable; otherwise `''`, which means no switch.
 - `sesan_purge_page_cache` (action): fires when settings that change the signup form are saved. Hook it to clear a page cache the plugin doesn't know about.
+- `sesan_turnstile_hostnames` (string[]): hostnames a Turnstile token may be solved on. Defaults to the hosts of the site and WordPress addresses; add one if the form is served on another domain.
 - `sesan_smtp_plugin_active` (bool): whether a mail plugin is handling delivery. Detected for the four plugins named above; return `true` to hide the settings page's "no SMTP plugin" warning when you use a different one.
 
 Placeholders in the subject, intro, button label, footer and postal address: `{site_name}`, `{post_title}`, `{post_url}`, `{post_excerpt}`, `{manage_url}`, `{unsubscribe_url}`. Unknown placeholders are left as typed. `{first_name}` is also available in the greeting, intro and footer.
@@ -104,6 +105,8 @@ If your server already restores the real IP (Apache `mod_remoteip`, nginx `real_
 Off by default. The always-on checks stop simple bots, and double opt-in means a bot can never actually subscribe anyone, but a determined bot can still make your site send confirmation emails to addresses it doesn't own. The minimum-form-time check needs JavaScript, so it is skipped for visitors (and bots) without it. If you see signups you didn't expect, turn Turnstile on.
 
 With a site key and secret key set, the form loads `https://challenges.cloudflare.com/turnstile/v0/api.js` and the server verifies tokens at `https://challenges.cloudflare.com/turnstile/v0/siteverify`. Verification sends Cloudflare the Turnstile response token and the visitor's IP address. Nothing is sent to Cloudflare if the keys are not set.
+
+The server accepts a token only if siteverify answers `success: true`, the `hostname` is the site's own (home or WordPress address, ignoring case and a leading `www.`), and the `action` is `sesan-subscribe` (set on the widget with `data-action`). Cloudflare's dummy test secrets (`1x…AA`, `2x…AA`, `3x…AA`) skip the hostname and action checks, because their answers carry fixed values; use them for local testing only.
 
 With Turnstile on, the Subscribe button stays disabled until the widget has a token. A failed check redirects with `?sesan_subscribed=verify` and asks the visitor to try again. Unlike the honeypot and timing checks, this isn't silent, but the answer doesn't depend on the address, so it reveals nothing about who is subscribed.
 

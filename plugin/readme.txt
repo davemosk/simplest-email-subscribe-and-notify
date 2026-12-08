@@ -4,7 +4,7 @@ Tags: subscribe, email, notification, newsletter, new post
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 0.11.0
+Stable tag: 0.11.1
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -121,6 +121,9 @@ Yes. Under Settings > Subscribe and Notify, edit "Greeting". The default is `Hi 
 Only if you enable Cloudflare Turnstile. See "External service" above.
 
 == Changelog ==
+
+= 0.11.1 =
+* Security: Turnstile verification now also checks that the token was solved on your own site (the hostname Cloudflare reports, ignoring "www.") and on this plugin's signup form (the widget's action, `sesan-subscribe`). A token taken from another site or another form using the same site key is refused. Cloudflare's dummy test keys skip these two checks, so local testing still works.
 
 = 0.11.0 =
 * Change: subscriber alert subjects now start with the site name in brackets, e.g. "[My Site] New subscriber: someone@example.com", and alerts end with a link to the Subscribers screen.

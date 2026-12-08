@@ -301,7 +301,7 @@ class Sesan_Test_Signup extends WP_UnitTestCase {
 			static function () use ( &$success ) {
 				return array(
 					'response' => array( 'code' => 200, 'message' => 'OK' ),
-					'body'     => wp_json_encode( array( 'success' => $success ) ),
+					'body'     => wp_json_encode( array( 'success' => $success, 'hostname' => wp_parse_url( home_url(), PHP_URL_HOST ), 'action' => 'sesan-subscribe' ) ),
 					'headers'  => array(),
 					'cookies'  => array(),
 				);
@@ -599,7 +599,7 @@ class Sesan_Test_Signup extends WP_UnitTestCase {
 			static function () use ( $success ) {
 				return array(
 					'response' => array( 'code' => 200, 'message' => 'OK' ),
-					'body'     => wp_json_encode( array( 'success' => $success ) ),
+					'body'     => wp_json_encode( array( 'success' => $success, 'hostname' => wp_parse_url( home_url(), PHP_URL_HOST ), 'action' => 'sesan-subscribe' ) ),
 					'headers'  => array(),
 					'cookies'  => array(),
 				);
@@ -664,6 +664,7 @@ class Sesan_Test_Signup extends WP_UnitTestCase {
 
 		$this->turnstile_on( true );
 		$html = Sesan_Signup::render_form();
+		$this->assertStringContainsString( 'data-action="sesan-subscribe"', $html );
 		$this->assertStringContainsString( 'data-callback="sesanTurnstileDone"', $html );
 		$this->assertStringContainsString( 'data-expired-callback="sesanTurnstileDone"', $html );
 		$this->assertStringContainsString( 'data-error-callback="sesanTurnstileDone"', $html );
