@@ -2,7 +2,7 @@
 Contributors: davemosk
 Tags: subscribe, email, notification, newsletter, new post
 Requires at least: 6.2
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.0
 Stable tag: 0.11.1
 License: MIT

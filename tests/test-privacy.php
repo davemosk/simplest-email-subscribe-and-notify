@@ -72,7 +72,11 @@ class Sesan_Test_Privacy extends WP_UnitTestCase {
 			$this->assertStringContainsString( $needle, $text );
 		}
 		$this->assertStringNotContainsString( 'signup and change-of-address requests store', $text );
-		$this->assertSame( $text, wp_kses_post( $text ) );
+		// Compare decoded: WP 7.2 kses rewrites &#039; as &#39;, which is the same character.
+		$this->assertSame(
+			html_entity_decode( $text, ENT_QUOTES | ENT_HTML5 ),
+			html_entity_decode( wp_kses_post( $text ), ENT_QUOTES | ENT_HTML5 )
+		);
 	}
 
 	public function test_exporter_includes_pending_change_for_subscriber_and_new_address() {
